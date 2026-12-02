@@ -310,7 +310,6 @@ class TemplateVersion(Base):
     __tablename__ = "template_versions"
     __table_args__ = (
         UniqueConstraint("template_id", "version_number", name="uq_template_version_number"),
-        CheckConstraint("revision >= 1"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
@@ -767,7 +766,6 @@ class PagedOcrBudget(Base):
 
 class PagedOcrCall(Base):
     __tablename__ = "paged_ocr_calls"
-    __table_args__ = (CheckConstraint("call_number > 0 AND attempt_number > 0"),)
 
     job_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("paged_ocr_budgets.job_id", ondelete="CASCADE"), primary_key=True
@@ -788,11 +786,6 @@ class DocumentSeriesLink(Base):
     """
 
     __tablename__ = "document_series_links"
-    __table_args__ = (
-        CheckConstraint("job_id <> predecessor_job_id"),
-        CheckConstraint("predecessor_revision > 0"),
-        CheckConstraint("mode IN ('full', 'blank_only', 'compare_all')"),
-    )
 
     job_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("processing_jobs.id", ondelete="CASCADE"), primary_key=True
