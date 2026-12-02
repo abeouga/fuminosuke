@@ -21,7 +21,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "foreign_keys_without_on_delete"
-down_revision = "chat_conversations_v1"
+down_revision = "paged_ocr_budget_check_drop"
 branch_labels = None
 depends_on = None
 
