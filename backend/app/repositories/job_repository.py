@@ -39,7 +39,12 @@ def delete_job_rows(session: Session, job_id: str) -> None:
     series link; its move to another template; a package installation made by it.
     Emptied, not deleted: the source job and images of template versions, and the source job
     of output layouts. The caller checks first that the job may be deleted.
+
+    The job's row is locked first. PostgreSQL then makes another connection that adds a row
+    for this job wait, so none can appear between deleting the children and deleting the job
+    (the job's DELETE would fail on that row's foreign key). SQLite has one writer at a time.
     """
+    session.execute(select(ProcessingJob.id).where(ProcessingJob.id == job_id).with_for_update())
     artifacts = select(JobArtifact.id).where(JobArtifact.job_id == job_id)
     session.execute(
         update(TemplateVersion)
