@@ -752,10 +752,9 @@ class PagedConfirmation(Base):
 
 
 class PagedOcrBudget(Base):
+    """The cap is kept by PagedCallBudget.reserve under the tenant write lock, not by the DB."""
+
     __tablename__ = "paged_ocr_budgets"
-    __table_args__ = (
-        CheckConstraint("max_calls > 0 AND used_calls >= 0 AND used_calls <= max_calls"),
-    )
 
     job_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("processing_jobs.id", ondelete="CASCADE"), primary_key=True
