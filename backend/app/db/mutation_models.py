@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -14,7 +14,6 @@ from app.db.models import utc_now, uuid_string
 
 class MutationRequest(Base):
     __tablename__ = "mutation_requests"
-    __table_args__ = (CheckConstraint("state IN ('PENDING', 'SUCCEEDED', 'FAILED')"),)
 
     key: Mapped[str] = mapped_column(String(128), primary_key=True)
     owner_id: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -30,7 +29,6 @@ class MutationRequest(Base):
 
 class ResourceOperation(Base):
     __tablename__ = "resource_operations"
-    __table_args__ = (CheckConstraint("after_revision > before_revision"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     request_key: Mapped[str] = mapped_column(

@@ -3,7 +3,6 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
-    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -20,12 +19,6 @@ class CommandRequest(Base):
     __tablename__ = "editing_command_requests"
     __table_args__ = (
         UniqueConstraint("session_id", "request_id", name="uq_editing_command_request"),
-        CheckConstraint("fence >= 1"),
-        CheckConstraint(
-            "state IN ('ACCEPTED','PLANNING','VALIDATING','COMMITTING','APPLIED',"
-            "'WAITING_INFORMATION','NO_ACTION','CONFLICT','FAILED','CANCELLED',"
-            "'EXPIRED','INTERRUPTED')"
-        ),
     )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     session_id: Mapped[str] = mapped_column(

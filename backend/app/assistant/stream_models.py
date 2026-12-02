@@ -5,7 +5,6 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
-    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -20,11 +19,6 @@ from app.db.models import utc_now, uuid_string
 
 class VoiceStream(Base):
     __tablename__ = "editing_voice_streams"
-    __table_args__ = (
-        CheckConstraint("reserved_seconds BETWEEN 1 AND 300"),
-        CheckConstraint("charged_seconds BETWEEN 1 AND reserved_seconds"),
-        CheckConstraint("state IN ('CREATED','CONNECTED','CLOSED')"),
-    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     session_id: Mapped[str] = mapped_column(ForeignKey("editing_sessions.id"), index=True)
     state: Mapped[str] = mapped_column(String(20), default="CREATED")
@@ -42,9 +36,6 @@ class VoiceAudioItem(Base):
     __table_args__ = (
         UniqueConstraint("stream_id", "audio_id"),
         UniqueConstraint("stream_id", "sequence"),
-        CheckConstraint("sample_count BETWEEN 0 AND 720000"),
-        CheckConstraint("state IN ('RECORDING','SUBMITTED','COMPLETED','CANCELLED','FAILED')"),
-        CheckConstraint("held IN (0,1)"),
     )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     stream_id: Mapped[str] = mapped_column(ForeignKey("editing_voice_streams.id"), index=True)
