@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "paged_ocr_budget_check_drop"
-down_revision = "chat_conversations_v1"
+down_revision = "state_range_checks_to_logic"
 branch_labels = None
 depends_on = None
 
