@@ -5,7 +5,6 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
-    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -20,7 +19,6 @@ from app.db.models import utc_now, uuid_string
 
 class EditingSession(Base):
     __tablename__ = "editing_sessions"
-    __table_args__ = (CheckConstraint("context_revision >= 1"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
@@ -39,7 +37,6 @@ class EditingTurn(Base):
     __tablename__ = "editing_turns"
     __table_args__ = (
         UniqueConstraint("session_id", "sequence", name="uq_editing_turn_sequence"),
-        CheckConstraint("state IN ('RESOLVING','READY','CANCELLED','CONSUMED')"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)

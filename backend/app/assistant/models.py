@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -12,7 +12,6 @@ from app.db.models import utc_now, uuid_string
 
 class AssistantSession(Base):
     __tablename__ = "assistant_sessions"
-    __table_args__ = (CheckConstraint("context_revision >= 1"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
@@ -24,11 +23,6 @@ class AssistantSession(Base):
 
 class AssistantProposal(Base):
     __tablename__ = "assistant_proposals"
-    __table_args__ = (
-        CheckConstraint(
-            "state IN ('PROPOSED','PRESENTED','CONSUMED','CANCELLED','SUPERSEDED','EXPIRED')"
-        ),
-    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     session_id: Mapped[str] = mapped_column(
