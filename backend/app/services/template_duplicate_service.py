@@ -32,7 +32,8 @@ from app.domain.generic_template_mapping import generic_field_locations
 from app.domain.template_config import TemplateConfig, parse_template_config
 from app.domain.template_definition import TemplateDefinition
 from app.layout_analysis.models import LayoutDefinition
-from app.repositories.template_repository import TemplateRepository
+from app.repositories.job_repository import delete_job_rows
+from app.repositories.template_repository import TemplateRepository, delete_template_rows
 from app.services.template_field_identity import bind, identities
 from app.services.template_mutation import begin_immediate, template_mutation_lock
 from app.services.template_version_service import (
@@ -124,11 +125,8 @@ class TemplateDuplicateService(TemplateVersionService):
                 f"artifacts/{job.id}/", f"templates/{template_id}/",
             )
             paths = {path for path in paths if path.startswith(allowed)}
-            session.delete(version)
-            session.flush()
-            session.delete(template)
-            session.flush()
-            session.delete(job)
+            delete_template_rows(session, template)
+            delete_job_rows(session, job.id)
             session.commit()
         for path in paths:
             with suppress(OSError):

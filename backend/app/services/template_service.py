@@ -27,7 +27,11 @@ from app.image_processing.image_loader import ImageLoader
 from app.layout_analysis.detector import LayoutDetector
 from app.layout_analysis.models import LayoutDefinition, LayoutLabelPoolEntry
 from app.repositories.job_repository import JobRepository
-from app.repositories.template_repository import TemplateRepository
+from app.repositories.template_repository import (
+    TemplateRepository,
+    delete_template_rows,
+    delete_template_version_rows,
+)
 from app.segmentation.candidate_regions import (
     handwriting_candidate_regions,
     handwriting_candidates_payload,
@@ -404,7 +408,7 @@ class TemplatePreparationService:
                 if version_id is not None:
                     continue
                 removed_ids.append(template.id)
-                session.delete(template)
+                delete_template_rows(session, template)
             if removed_ids:
                 session.commit()
         for template_id in removed_ids:
@@ -429,8 +433,7 @@ class TemplatePreparationService:
                 else None
             )
             previous = session.get(TemplateVersion, previous_id) if previous_id else None
-            session.delete(version)
-            session.flush()
+            delete_template_version_rows(session, version)
             remaining = session.scalar(
                 select(TemplateVersion.id)
                 .where(TemplateVersion.template_id == template_id)
@@ -439,7 +442,7 @@ class TemplatePreparationService:
             if remaining is None:
                 template = session.get(Template, template_id)
                 if template is not None:
-                    session.delete(template)
+                    delete_template_rows(session, template)
                     delete_template = True
             elif (
                 previous is not None

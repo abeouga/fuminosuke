@@ -4,11 +4,31 @@ import unicodedata
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, or_, select, tuple_, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.db.models import ProcessingJob, Template, TemplateVersion
+from app.db.models import (
+    DocumentTemplateMove,
+    OutputLayoutTemplateRevision,
+    ProcessingJob,
+    Template,
+    TemplateCandidateBinding,
+    TemplateCandidateSet,
+    TemplateDefinitionRevision,
+    TemplateDisplayName,
+    TemplateDocumentName,
+    TemplateFieldHint,
+    TemplateFieldIdentity,
+    TemplateFieldMemory,
+    TemplateItemJoin,
+    TemplateLogicalField,
+    TemplatePackageIdentity,
+    TemplatePackageInstallation,
+    TemplateTrash,
+    TemplateVersion,
+)
+from app.db.mutation_models import TemplateAuthoringRevision
 from app.domain.enums import JobStatus, TemplateMode, TemplateVersionStatus
 from app.domain.template_quality import (
     has_approved_generic_definition,
@@ -17,6 +37,95 @@ from app.domain.template_quality import (
 
 if TYPE_CHECKING:
     from app.services.reference_qualification_service import ReferenceQualificationService
+
+
+def delete_template_version_rows(session: Session, version: TemplateVersion) -> None:
+    """Delete a template version and the rows kept for it, children first. The caller commits.
+
+    Deleted with the version: its field identities, definition revisions, output layouts,
+    editing revisions, and the package installation that made it.
+    Emptied, not deleted: the version of jobs read or prepared with it.
+    The template's active version must not point at it any more.
+    """
+    session.execute(
+        update(ProcessingJob)
+        .where(ProcessingJob.template_version_id == version.id)
+        .values(template_version_id=None)
+    )
+    for child in (
+        TemplateFieldIdentity,
+        TemplateDefinitionRevision,
+        OutputLayoutTemplateRevision,
+        TemplateAuthoringRevision,
+    ):
+        session.execute(delete(child).where(child.template_version_id == version.id))
+    session.execute(
+        delete(TemplatePackageInstallation).where(
+            TemplatePackageInstallation.local_template_version_id == version.id
+        )
+    )
+    session.delete(version)
+    session.flush()
+
+
+def delete_template_rows(session: Session, template: Template) -> None:
+    """Delete a template with its versions and settings, children first. The caller commits.
+
+    Deleted with the template: every version (see delete_template_version_rows); its reading
+    candidates and their bindings, display names, document name rule, item joins, reading
+    settings, learned writing rules and logical fields; its trash entry; the moves of
+    documents to it (they go back under their own template); its package identity with the
+    package's installations.
+    """
+    template.active_version_id = None
+    session.flush()
+    versions = session.scalars(
+        select(TemplateVersion).where(TemplateVersion.template_id == template.id)
+    ).all()
+    for version in versions:
+        delete_template_version_rows(session, version)
+    candidate_sets = select(TemplateCandidateSet.id).where(
+        TemplateCandidateSet.template_id == template.id
+    )
+    session.execute(
+        delete(TemplateCandidateBinding).where(
+            or_(
+                TemplateCandidateBinding.template_id == template.id,
+                TemplateCandidateBinding.candidate_set_id.in_(candidate_sets),
+            )
+        )
+    )
+    package = select(TemplatePackageIdentity.publisher_id, TemplatePackageIdentity.package_id)
+    session.execute(
+        delete(TemplatePackageInstallation).where(
+            or_(
+                TemplatePackageInstallation.local_template_id == template.id,
+                tuple_(
+                    TemplatePackageInstallation.publisher_id,
+                    TemplatePackageInstallation.package_id,
+                ).in_(package.where(TemplatePackageIdentity.local_template_id == template.id)),
+            )
+        )
+    )
+    session.execute(
+        delete(TemplatePackageIdentity).where(
+            TemplatePackageIdentity.local_template_id == template.id
+        )
+    )
+    for child in (
+        TemplateCandidateSet,
+        TemplateDisplayName,
+        TemplateDocumentName,
+        TemplateItemJoin,
+        TemplateFieldHint,
+        TemplateFieldMemory,
+        TemplateLogicalField,
+        TemplateTrash,
+        DocumentTemplateMove,
+    ):
+        session.execute(delete(child).where(child.template_id == template.id))
+    session.delete(template)
+    session.flush()
 
 
 class TemplateRepository:

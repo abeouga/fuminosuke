@@ -38,7 +38,7 @@ from app.jobs.runner import JobRunner
 from app.layout_analysis.models import LayoutDefinition
 from app.repositories.job_repository import JobRepository
 from app.repositories.ocr_result_repository import OcrResultRepository
-from app.repositories.template_repository import TemplateRepository
+from app.repositories.template_repository import TemplateRepository, delete_template_rows
 from app.services.document_series import SNAPSHOT_KEY as SERIES_SNAPSHOT_KEY
 from app.services.document_series import DocumentSeries
 from app.services.review_display_structure import build_review_display_structure
@@ -941,7 +941,7 @@ class JobService:
                 if version_id is not None:
                     raise self._template_name_conflict()
                 orphan_template_ids.append(template.id)
-                session.delete(template)
+                delete_template_rows(session, template)
             if orphan_template_ids:
                 session.commit()
         for template_id in orphan_template_ids:

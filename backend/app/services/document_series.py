@@ -148,7 +148,7 @@ class DocumentSeries:
         if link is None:
             return None
         job = self._session.get(ProcessingJob, link.job_id)
-        assert job is not None  # job_id is a cascading FK
+        assert job is not None  # Deleting a job deletes its link first (delete_job_rows).
         return link, job
 
     def view(self) -> tuple[set[str], dict[str, tuple[str, int]]]:

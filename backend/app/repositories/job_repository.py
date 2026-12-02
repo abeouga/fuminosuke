@@ -4,11 +4,92 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, delete, select, update
 from sqlalchemy.orm import Session
 
-from app.db.models import JobEvent, JobInput, ProcessingJob
+from app.db.models import (
+    ConfirmedResult,
+    DocumentSeriesLink,
+    DocumentTemplateMove,
+    JobArtifact,
+    JobEvent,
+    JobInput,
+    OcrResult,
+    OcrResultRevision,
+    OutputLayoutTemplateRevision,
+    PagedConfirmation,
+    PagedOcrBudget,
+    PagedOcrCall,
+    PagedReview,
+    PagedReviewRevision,
+    ProcessingJob,
+    TemplatePackageInstallation,
+    TemplateVersion,
+)
+from app.db.mutation_models import OcrConfirmationRevision
 from app.domain.enums import JobStatus, JobType, TemplateMode
+
+
+def delete_job_rows(session: Session, job_id: str) -> None:
+    """Delete a job and every row recorded for it, children first. The caller commits.
+
+    Deleted with the job: its inputs, artifacts and events; its OCR result with the result's
+    revisions; its confirmed result and confirmation revisions; its multi-page review with the
+    review's revisions and confirmations; its page-reading budget with the calls made; its own
+    series link; its move to another template; a package installation made by it.
+    Emptied, not deleted: the source job and images of template versions, and the source job
+    of output layouts. The caller checks first that the job may be deleted.
+    """
+    artifacts = select(JobArtifact.id).where(JobArtifact.job_id == job_id)
+    session.execute(
+        update(TemplateVersion)
+        .where(TemplateVersion.clean_template_artifact_id.in_(artifacts))
+        .values(clean_template_artifact_id=None)
+    )
+    session.execute(
+        update(TemplateVersion)
+        .where(TemplateVersion.mask_artifact_id.in_(artifacts))
+        .values(mask_artifact_id=None)
+    )
+    session.execute(
+        update(TemplateVersion)
+        .where(TemplateVersion.source_job_id == job_id)
+        .values(source_job_id=None)
+    )
+    session.execute(
+        update(OutputLayoutTemplateRevision)
+        .where(OutputLayoutTemplateRevision.source_job_id == job_id)
+        .values(source_job_id=None)
+    )
+    session.execute(
+        delete(OcrResultRevision).where(
+            OcrResultRevision.ocr_result_id.in_(
+                select(OcrResult.id).where(OcrResult.job_id == job_id)
+            )
+        )
+    )
+    for child in (
+        OcrResult,
+        ConfirmedResult,
+        OcrConfirmationRevision,
+        PagedReviewRevision,
+        PagedConfirmation,
+        PagedReview,
+        PagedOcrCall,
+        PagedOcrBudget,
+        DocumentSeriesLink,
+        DocumentTemplateMove,
+        JobInput,
+        JobArtifact,
+        JobEvent,
+    ):
+        session.execute(delete(child).where(child.job_id == job_id))
+    session.execute(
+        delete(TemplatePackageInstallation).where(
+            TemplatePackageInstallation.local_job_id == job_id
+        )
+    )
+    session.execute(delete(ProcessingJob).where(ProcessingJob.id == job_id))
 
 
 class JobRepository:
@@ -275,9 +356,8 @@ class JobRepository:
         return job
 
     def delete(self, job_id: str) -> bool:
-        job = self.get(job_id)
-        if job is None:
+        if self.get(job_id) is None:
             return False
-        self._session.delete(job)
+        delete_job_rows(self._session, job_id)
         self._session.commit()
         return True

@@ -76,7 +76,7 @@ class TemplateCandidateSet(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("templates.id"), nullable=False, index=True
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     normalized_name: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -102,11 +102,11 @@ class TemplateCandidateBinding(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("templates.id"), nullable=False, index=True
     )
     candidate_set_id: Mapped[str] = mapped_column(
         String(36),
-        ForeignKey("template_candidate_sets.id", ondelete="CASCADE"),
+        ForeignKey("template_candidate_sets.id"),
         nullable=False,
         index=True,
     )
@@ -131,7 +131,7 @@ class TemplateDisplayName(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("templates.id"), nullable=False, index=True
     )
     target_path: Mapped[str] = mapped_column(String(200), nullable=False)
     display_name: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -152,7 +152,7 @@ class TemplateDocumentName(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), nullable=False, unique=True
+        String(36), ForeignKey("templates.id"), nullable=False, unique=True
     )
     rule_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
@@ -172,7 +172,7 @@ class TemplateTrash(Base):
     __tablename__ = "template_trash"
 
     template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), primary_key=True
+        String(36), ForeignKey("templates.id"), primary_key=True
     )
     trashed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
@@ -194,10 +194,10 @@ class DocumentTemplateMove(Base):
     __tablename__ = "document_template_moves"
 
     job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("processing_jobs.id", ondelete="CASCADE"), primary_key=True
+        String(36), ForeignKey("processing_jobs.id"), primary_key=True
     )
     template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("templates.id"), nullable=False, index=True
     )
     from_template_id: Mapped[str] = mapped_column(String(36), nullable=False)
     moved_at: Mapped[datetime] = mapped_column(
@@ -217,7 +217,7 @@ class TemplateItemJoin(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("templates.id"), nullable=False, index=True
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -242,7 +242,7 @@ class TemplateFieldHint(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("templates.id"), nullable=False, index=True
     )
     target_patterns_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     field_label: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -272,7 +272,7 @@ class TemplateFieldMemory(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("templates.id"), nullable=False, index=True
     )
     # One item: a field, or every row cell of a table column.
     target_patterns_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
@@ -315,7 +315,7 @@ class TemplateVersion(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("templates.id"), nullable=False, index=True
     )
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
@@ -325,13 +325,13 @@ class TemplateVersion(Base):
     canonical_width: Mapped[int] = mapped_column(Integer, nullable=False)
     canonical_height: Mapped[int] = mapped_column(Integer, nullable=False)
     source_job_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("processing_jobs.id", ondelete="SET NULL"), nullable=True
+        String(36), ForeignKey("processing_jobs.id"), nullable=True
     )
     clean_template_artifact_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("job_artifacts.id", ondelete="SET NULL"), nullable=True
+        String(36), ForeignKey("job_artifacts.id"), nullable=True
     )
     mask_artifact_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("job_artifacts.id", ondelete="SET NULL"), nullable=True
+        String(36), ForeignKey("job_artifacts.id"), nullable=True
     )
     config_relative_path: Mapped[str] = mapped_column(Text, nullable=False)
     quality_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
@@ -348,7 +348,7 @@ class TemplateLogicalField(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), nullable=False
+        String(36), ForeignKey("templates.id"), nullable=False
     )
 
 
@@ -356,7 +356,7 @@ class TemplateFieldIdentity(Base):
     __tablename__ = "template_field_identities"
 
     template_version_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("template_versions.id", ondelete="CASCADE"), primary_key=True
+        String(36), ForeignKey("template_versions.id"), primary_key=True
     )
     mapping_id: Mapped[str] = mapped_column(String(220), primary_key=True)
     logical_field_id: Mapped[str] = mapped_column(
@@ -383,7 +383,7 @@ class TemplateDefinitionRevision(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     template_version_id: Mapped[str] = mapped_column(
         String(36),
-        ForeignKey("template_versions.id", ondelete="CASCADE"),
+        ForeignKey("template_versions.id"),
         nullable=False,
         index=True,
     )
@@ -417,7 +417,7 @@ class OutputLayoutTemplateRevision(Base):
     owner_key: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     template_version_id: Mapped[str] = mapped_column(
         String(36),
-        ForeignKey("template_versions.id", ondelete="CASCADE"),
+        ForeignKey("template_versions.id"),
         nullable=False,
         index=True,
     )
@@ -426,7 +426,7 @@ class OutputLayoutTemplateRevision(Base):
     source_sheet_name: Mapped[str] = mapped_column(String(200), nullable=False)
     source_job_id: Mapped[str | None] = mapped_column(
         String(36),
-        ForeignKey("processing_jobs.id", ondelete="SET NULL"),
+        ForeignKey("processing_jobs.id"),
         nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
@@ -441,7 +441,7 @@ class TemplatePackageIdentity(Base):
     package_id: Mapped[str] = mapped_column(String(100), primary_key=True)
     local_template_id: Mapped[str] = mapped_column(
         String(36),
-        ForeignKey("templates.id", ondelete="CASCADE"),
+        ForeignKey("templates.id"),
         nullable=False,
         unique=True,
         index=True,
@@ -469,7 +469,6 @@ class TemplatePackageInstallation(Base):
                 "template_package_identities.publisher_id",
                 "template_package_identities.package_id",
             ],
-            ondelete="CASCADE",
             name="fk_template_package_installation_identity",
         ),
     )
@@ -480,16 +479,16 @@ class TemplatePackageInstallation(Base):
     release_version: Mapped[str] = mapped_column(String(100), nullable=False)
     content_digest: Mapped[str] = mapped_column(String(71), nullable=False)
     local_template_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("templates.id", ondelete="CASCADE"), nullable=False
+        String(36), ForeignKey("templates.id"), nullable=False
     )
     local_template_version_id: Mapped[str] = mapped_column(
         String(36),
-        ForeignKey("template_versions.id", ondelete="CASCADE"),
+        ForeignKey("template_versions.id"),
         nullable=False,
         unique=True,
     )
     local_job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("processing_jobs.id", ondelete="CASCADE"), nullable=False
+        String(36), ForeignKey("processing_jobs.id"), nullable=False
     )
     source_type: Mapped[str] = mapped_column(String(24), nullable=False, default="FILE")
     trust_status: Mapped[str] = mapped_column(
@@ -518,7 +517,7 @@ class ProcessingJob(Base):
         String(24), nullable=False, default=JobStatus.CREATED.value, index=True
     )
     template_version_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("template_versions.id", ondelete="SET NULL"), nullable=True
+        String(36), ForeignKey("template_versions.id"), nullable=True
     )
     mode: Mapped[str | None] = mapped_column(String(40), nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(
@@ -544,17 +543,18 @@ class ProcessingJob(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # A job is deleted with app.repositories.job_repository.delete_job_rows, which deletes
+    # these and the job's other rows first; the database no longer deletes them by itself.
     inputs: Mapped[list[JobInput]] = relationship(
-        back_populates="job", cascade="all, delete-orphan", passive_deletes=True
+        back_populates="job", cascade="all, delete-orphan"
     )
     artifacts: Mapped[list[JobArtifact]] = relationship(
         back_populates="job",
         cascade="all, delete-orphan",
-        passive_deletes=True,
         foreign_keys="JobArtifact.job_id",
     )
     events: Mapped[list[JobEvent]] = relationship(
-        back_populates="job", cascade="all, delete-orphan", passive_deletes=True
+        back_populates="job", cascade="all, delete-orphan"
     )
 
 
@@ -577,7 +577,7 @@ class JobInput(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("processing_jobs.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("processing_jobs.id"), nullable=False, index=True
     )
     input_index: Mapped[int] = mapped_column(Integer, nullable=False)
     media_type: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -603,7 +603,7 @@ class JobArtifact(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("processing_jobs.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("processing_jobs.id"), nullable=False, index=True
     )
     attempt_number: Mapped[int] = mapped_column(Integer, nullable=False)
     artifact_name: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -625,7 +625,7 @@ class OcrResult(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     job_id: Mapped[str] = mapped_column(
         String(36),
-        ForeignKey("processing_jobs.id", ondelete="CASCADE"),
+        ForeignKey("processing_jobs.id"),
         nullable=False,
         unique=True,
     )
@@ -655,7 +655,7 @@ class OcrResultRevision(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     ocr_result_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("ocr_results.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("ocr_results.id"), nullable=False, index=True
     )
     revision: Mapped[int] = mapped_column(Integer, nullable=False)
     source: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -674,7 +674,7 @@ class ConfirmedResult(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     job_id: Mapped[str] = mapped_column(
         String(36),
-        ForeignKey("processing_jobs.id", ondelete="CASCADE"),
+        ForeignKey("processing_jobs.id"),
         nullable=False,
         unique=True,
     )
@@ -694,7 +694,7 @@ class JobEvent(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("processing_jobs.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("processing_jobs.id"), nullable=False, index=True
     )
     level: Mapped[str] = mapped_column(String(10), nullable=False)
     event_code: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -713,7 +713,7 @@ class PagedReview(Base):
     __tablename__ = "paged_reviews"
 
     job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("processing_jobs.id", ondelete="CASCADE"), primary_key=True
+        String(36), ForeignKey("processing_jobs.id"), primary_key=True
     )
     snapshot_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     raw_pages_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
@@ -726,7 +726,7 @@ class PagedReviewRevision(Base):
     __tablename__ = "paged_review_revisions"
 
     job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("paged_reviews.job_id", ondelete="CASCADE"), primary_key=True
+        String(36), ForeignKey("paged_reviews.job_id"), primary_key=True
     )
     revision: Mapped[int] = mapped_column(Integer, primary_key=True)
     source: Mapped[str] = mapped_column(String(24), nullable=False)
@@ -741,7 +741,7 @@ class PagedConfirmation(Base):
     __tablename__ = "paged_confirmations"
 
     job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("paged_reviews.job_id", ondelete="CASCADE"), primary_key=True
+        String(36), ForeignKey("paged_reviews.job_id"), primary_key=True
     )
     revision: Mapped[int] = mapped_column(Integer, primary_key=True)
     snapshot_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -759,7 +759,7 @@ class PagedOcrBudget(Base):
     )
 
     job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("processing_jobs.id", ondelete="CASCADE"), primary_key=True
+        String(36), ForeignKey("processing_jobs.id"), primary_key=True
     )
     snapshot_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     max_calls: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -771,7 +771,7 @@ class PagedOcrCall(Base):
     __table_args__ = (CheckConstraint("call_number > 0 AND attempt_number > 0"),)
 
     job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("paged_ocr_budgets.job_id", ondelete="CASCADE"), primary_key=True
+        String(36), ForeignKey("paged_ocr_budgets.job_id"), primary_key=True
     )
     call_number: Mapped[int] = mapped_column(Integer, primary_key=True)
     page_id: Mapped[str] = mapped_column(String(36), nullable=False)
@@ -796,7 +796,7 @@ class DocumentSeriesLink(Base):
     )
 
     job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("processing_jobs.id", ondelete="CASCADE"), primary_key=True
+        String(36), ForeignKey("processing_jobs.id"), primary_key=True
     )
     predecessor_job_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("processing_jobs.id"), nullable=False, unique=True

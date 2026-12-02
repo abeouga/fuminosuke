@@ -54,7 +54,7 @@ class TemplateAuthoringRevision(Base):
     __tablename__ = "template_authoring_revisions"
 
     template_version_id: Mapped[str] = mapped_column(
-        ForeignKey("template_versions.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("template_versions.id"), primary_key=True
     )
     revision: Mapped[int] = mapped_column(Integer, primary_key=True)
     source: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -71,7 +71,7 @@ class OcrConfirmationRevision(Base):
     __tablename__ = "ocr_confirmation_revisions"
 
     job_id: Mapped[str] = mapped_column(
-        ForeignKey("processing_jobs.id", ondelete="CASCADE"),
+        ForeignKey("processing_jobs.id"),
         primary_key=True,
     )
     revision: Mapped[int] = mapped_column(Integer, primary_key=True)

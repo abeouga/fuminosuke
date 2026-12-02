@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.db.models import JobArtifact
+from app.db.models import JobArtifact, TemplateVersion
 
 
 class ArtifactRepository:
@@ -125,7 +125,19 @@ class ArtifactRepository:
         return list(self._session.scalars(statement))
 
     def delete_for_job(self, job_id: str) -> int:
+        """Delete the job's artifacts; template versions that pointed at one point at none."""
         artifacts = self.list_for_job(job_id)
+        ids = [artifact.id for artifact in artifacts]
+        self._session.execute(
+            update(TemplateVersion)
+            .where(TemplateVersion.clean_template_artifact_id.in_(ids))
+            .values(clean_template_artifact_id=None)
+        )
+        self._session.execute(
+            update(TemplateVersion)
+            .where(TemplateVersion.mask_artifact_id.in_(ids))
+            .values(mask_artifact_id=None)
+        )
         for artifact in artifacts:
             self._session.delete(artifact)
         self._session.commit()
