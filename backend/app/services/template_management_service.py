@@ -26,7 +26,7 @@ from app.domain.template_config import (
 from app.image_processing.artifacts import ArtifactWriter, encode_png
 from app.image_processing.image_loader import verified_image_size
 from app.repositories.job_repository import JobRepository
-from app.repositories.template_repository import TemplateRepository
+from app.repositories.template_repository import TemplateRepository, delete_template_rows
 from app.services.template_mutation import (
     begin_immediate,
     invalidated_layout_quality,
@@ -191,12 +191,7 @@ class TemplateManagementService:
                     version.status = "ARCHIVED"
                 session.commit()
                 return "archived"
-            template.active_version_id = None
-            session.flush()
-            for version in versions:
-                session.delete(version)
-            session.flush()
-            session.delete(template)
+            delete_template_rows(session, template)
             session.commit()
         relative_path = f"templates/{template_id}"
         if self._storage.exists(relative_path):

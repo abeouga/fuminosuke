@@ -26,7 +26,7 @@ class AssistantProposal(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_string)
     session_id: Mapped[str] = mapped_column(
-        ForeignKey("assistant_sessions.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("assistant_sessions.id"), nullable=False, index=True
     )
     context_revision: Mapped[int] = mapped_column(Integer, nullable=False)
     context_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)

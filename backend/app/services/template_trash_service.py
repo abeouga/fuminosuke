@@ -25,7 +25,8 @@ from app.db.models import (
 )
 from app.db.session import Database
 from app.domain.enums import JobStatus, JobType
-from app.repositories.template_repository import TemplateRepository
+from app.repositories.job_repository import delete_job_rows
+from app.repositories.template_repository import TemplateRepository, delete_template_rows
 from app.services.template_mutation import begin_immediate, template_mutation_lock
 from app.storage.local_storage import LocalStorageService
 
@@ -223,21 +224,17 @@ class TemplateTrashService:
             preparing = set(session.scalars(select(ProcessingJob.id).where(
                 ProcessingJob.template_version_id.in_(version_ids),
             ))) | {v.source_job_id for v in versions if v.source_job_id}
-            template.active_version_id = None
-            session.flush()
             _delete_authoring_records(session, version_ids)
-            for version in versions:
-                session.delete(version)
-            session.flush()
-            session.delete(template)
-            session.flush()
+            delete_template_rows(session, template)
             preparing -= set(session.scalars(select(TemplateVersion.source_job_id).where(
                 TemplateVersion.source_job_id.in_(preparing),
             )))  # Still the source of another template's version.
-            jobs = session.scalars(select(ProcessingJob).where(ProcessingJob.id.in_(preparing)))
+            jobs = list(session.scalars(
+                select(ProcessingJob).where(ProcessingJob.id.in_(preparing))
+            ))
             for job in jobs:
                 if job.job_type != JobType.EXTRACT_DOCUMENT.value:
-                    session.delete(job)
+                    delete_job_rows(session, job.id)
                 else:
                     preparing.discard(job.id)
             session.commit()
@@ -250,7 +247,7 @@ class TemplateTrashService:
 
 
 def _delete_authoring_records(session: Session, version_ids: list[str]) -> None:
-    """The template-authoring records point at the versions without ON DELETE CASCADE.
+    """The template-authoring records point at the versions, so they go before them.
 
     PostgreSQL refuses to delete a version they still point at (SQLite does not check), so a
     template that was ever edited could not be emptied from the trash in the cloud.
