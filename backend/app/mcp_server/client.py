@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any, cast
 from urllib.parse import quote
 
@@ -16,6 +17,12 @@ from app.mcp_server.errors import Disabled, ServerFailure, Unavailable
 DEFAULT_TIMEOUT = 15.0
 # 一覧で一度に読む書類の数（文之助の一覧APIの上限）。
 LIST_LIMIT = 1000
+# 1回でまとめて読む書類の数（文之助の POST /documents/batch の上限。検索・集計で読む数と同じ）。
+BATCH_LIMIT = 200
+_NOT_FOUND = {
+    "code": "STRUCTURED_DOCUMENT_NOT_FOUND",
+    "message": "指定された読み取り結果が見つかりません。",
+}
 
 
 class Refused(ServerFailure):
@@ -45,6 +52,8 @@ class FuminosukeClient:
         self.web_url = web_url.rstrip("/") if web_url else None
         self._http = httpx.Client(base_url=self.base_url, timeout=timeout)
         self._documents: dict[str, dict[str, Any]] = {}
+        # まとめて読んだときに無かった書類（再編集・削除された）。
+        self._missing: set[str] = set()
 
     def __enter__(self) -> FuminosukeClient:
         return self
@@ -76,10 +85,28 @@ class FuminosukeClient:
         return cast(list[dict[str, Any]], body["items"])
 
     def document(self, job_id: str) -> dict[str, Any]:
+        if job_id in self._missing:
+            raise NotFoundResponse(404, _NOT_FOUND)
         if job_id not in self._documents:
             path = f"/api/v2/structured/documents/{quote(job_id, safe='')}"
             self._documents[job_id] = cast(dict[str, Any], self._get(path).json())
         return self._documents[job_id]
+
+    def preload(self, job_ids: Iterable[str]) -> None:
+        """まだ覚えていない書類をまとめて読んで覚える（POST /documents/batch）。
+
+        後の document() はここで読んだ書類を返し、無かった書類には NotFoundResponse を返す。
+        """
+        known = self._documents.keys() | self._missing
+        wanted = [i for i in dict.fromkeys(job_ids) if i not in known]
+        for start in range(0, len(wanted), BATCH_LIMIT):
+            chunk = wanted[start : start + BATCH_LIMIT]
+            body = self._send(
+                "POST", "/api/v2/structured/documents/batch", {"jobIds": chunk}
+            ).json()
+            for document in body["items"]:
+                self._documents[document["jobId"]] = document
+            self._missing.update(i for i in chunk if i not in self._documents)
 
     def fields(self, template_id: str) -> list[dict[str, Any]]:
         body = self._get("/api/v2/structured/fields", params={"templateId": template_id}).json()
