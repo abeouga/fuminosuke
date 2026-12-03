@@ -7,7 +7,7 @@ from PIL import Image
 
 from app.services import reference_stroke_differential as differential
 from app.services.renderer_stroke_probe_pixels import DIFFERENTIAL_POLICY, pack_delta
-from tests.unit.test_reference_vector_measurement import paths, sample
+from tests.support.reference_vector_measurement import paths, sample
 
 sample = sample
 

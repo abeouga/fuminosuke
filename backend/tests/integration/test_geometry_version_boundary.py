@@ -7,7 +7,7 @@ from app.domain.print_layout import PrintLayoutRequest, page_plan
 from app.services.print_layout_service import PrintLayoutService, digest
 from app.services.print_layout_source import read_source
 from app.services.reference_qualification_service import ReferenceQualificationService
-from tests.integration.test_print_layout_api import print_template  # noqa: F401
+from tests.support.print_layout_api import print_template  # noqa: F401
 
 
 def test_legacy_plan_is_never_silently_upgraded(client, request, monkeypatch):

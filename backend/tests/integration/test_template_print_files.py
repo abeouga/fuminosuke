@@ -16,8 +16,8 @@ from app.services import template_print_service
 from app.services.print_layout_service import PrintLayoutService
 from app.services.print_layout_source import read_source
 from app.services.template_version_service import TemplateVersionService
-from tests.integration import test_print_layout_api as existing
-from tests.integration.test_print_layout_api import print_template  # noqa: F401
+from tests.support import print_layout_api as existing
+from tests.support.print_layout_api import print_template  # noqa: F401
 from tests.unit.test_print_layout import workbook_bytes
 
 

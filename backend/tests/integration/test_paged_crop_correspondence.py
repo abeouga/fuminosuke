@@ -12,7 +12,7 @@ from app.core.errors import AppError
 from app.db.models import JobArtifact, ProcessingJob
 from app.services.paged_crop_correspondence import verify_before_provider
 from tests.integration.test_job_pages import accept, execution, pages_case  # noqa: F401
-from tests.integration.test_print_layout_api import print_template  # noqa: F401
+from tests.support.print_layout_api import print_template  # noqa: F401
 
 
 def test_changed_crop_never_constructs_provider(pages_case, monkeypatch):  # noqa: F811

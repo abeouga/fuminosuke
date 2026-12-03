@@ -11,7 +11,7 @@ from app.services import print_preparation_service as preparation
 from app.services.renderer_process import renderer_mutex
 from app.services.wsl_workbook_geometry import MODEL as OLD_MODEL
 from scripts.dry_run_print_preparation import dry_run
-from tests.integration import test_calc_print_preparation as existing
+from tests.support import calc_print_preparation as existing
 
 calc_fixture = existing.calc_fixture
 prepared_fixture = existing.prepared_fixture

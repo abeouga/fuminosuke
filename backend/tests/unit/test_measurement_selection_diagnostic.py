@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 from scripts import inspect_measurement_selection as diagnostic
-from tests.unit.test_prepared_reference_geometry import sample
+from tests.support.prepared_reference_geometry import sample
 from tests.unit.test_renderer_glyph_bridge import reference
 
 sample = sample

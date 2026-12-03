@@ -11,7 +11,7 @@ from app.services.paged_document_snapshot import load_document_snapshot
 from app.services.print_layout_service import digest
 from app.services.review_display_structure import build_review_display_structure
 from tests.integration.test_job_pages import accept, pages_case  # noqa: F401
-from tests.integration.test_print_layout_api import print_template  # noqa: F401
+from tests.support.print_layout_api import print_template  # noqa: F401
 
 
 def test_accepted_document_and_workbook_survive_live_changes_and_validate_owned_copy(

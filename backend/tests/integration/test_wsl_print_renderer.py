@@ -18,7 +18,7 @@ from app.services.print_pdf import render_wsl_print_pdf
 from app.services.print_workbook import workbook_copy
 from app.services.renderer_wsl import import_wsl_geometry, linux_path, render_wsl_pdf
 from tests.integration import test_template_print_files as print_files
-from tests.integration.test_print_layout_api import print_template  # noqa: F401
+from tests.support.print_layout_api import print_template  # noqa: F401
 from tests.unit.test_print_layout import workbook_bytes
 
 saved_template = print_files.saved_template

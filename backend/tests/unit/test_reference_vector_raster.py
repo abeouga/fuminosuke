@@ -6,7 +6,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from app.services import reference_vector_raster as raster
-from tests.unit.test_reference_vector_measurement import sample
+from tests.support.reference_vector_measurement import sample
 
 sample = sample
 

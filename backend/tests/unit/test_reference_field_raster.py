@@ -3,7 +3,7 @@ from copy import deepcopy
 import pytest
 
 from app.services import reference_field_raster as ink
-from tests.unit.test_reference_vector_measurement import paths
+from tests.support.reference_vector_measurement import paths
 
 
 @pytest.fixture

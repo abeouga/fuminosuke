@@ -11,7 +11,7 @@ from app.domain.paged_review import PageConfirmation, PageCorrection
 from app.services.paged_review_service import PagedReviewService
 from tests.integration.test_job_pages import pages_case  # noqa: F401
 from tests.integration.test_paged_review import edit_payload, reviewed_case  # noqa: F401
-from tests.integration.test_print_layout_api import print_template  # noqa: F401
+from tests.support.print_layout_api import print_template  # noqa: F401
 
 
 def body(result):

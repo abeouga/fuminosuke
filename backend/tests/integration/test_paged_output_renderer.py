@@ -8,7 +8,7 @@ from openpyxl.styles import Alignment, Border, Font, Side
 
 from app.services.paged_workbook import render_workbook
 from app.services.renderer_wsl import import_wsl_geometry, render_wsl_reference
-from tests.unit.test_paged_workbook import binding, saved, workbook_bytes
+from tests.support.paged_workbook import binding, saved, workbook_bytes
 
 
 def test_real_isolated_office_preserves_literal_output_values(tmp_path):

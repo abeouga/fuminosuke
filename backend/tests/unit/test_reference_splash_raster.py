@@ -3,7 +3,7 @@ from copy import deepcopy
 import pytest
 
 from app.services.reference_splash_raster import adjusted_normal_pixels
-from tests.unit.test_reference_vector_measurement import paths
+from tests.support.reference_vector_measurement import paths
 
 
 def vector_line(center, *, width=.2, vertical=True, reverse=False):
