@@ -25,7 +25,7 @@ from app.services.job_page_service import JobPageService
 from app.services.job_service import JobService, UploadPayload
 from app.services.ocr_workflow_service import OcrWorkflowService
 from app.services.paged_ocr_execution import PagedOcrExecution
-from tests.integration.test_print_layout_api import print_template  # noqa: F401
+from tests.support.print_layout_api import print_template  # noqa: F401
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def pages_case(client, print_template):  # noqa: F811 - imported pytest fixture
         config.field_mappings.append(
             FieldMappingConfig(
                 mapping_id="layout_xlsx_C2",
-                target_path="document.cattleName",
+                target_path="fields.cattleName",
                 label="Name",
                 **{k: cell[k] for k in ("x", "y", "width", "height")},
             )

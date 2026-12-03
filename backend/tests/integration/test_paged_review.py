@@ -10,7 +10,7 @@ from app.db.models import OcrResult, PagedReview, PagedReviewRevision, Processin
 from app.domain.paged_review import PageCorrection
 from app.services.paged_review_service import PagedReviewService
 from tests.integration.test_job_pages import accept, execution, pages_case  # noqa: F401
-from tests.integration.test_print_layout_api import print_template  # noqa: F401
+from tests.support.print_layout_api import print_template  # noqa: F401
 
 
 @pytest.fixture

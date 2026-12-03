@@ -22,8 +22,8 @@ from app.services import reference_qualification_service as qualification
 from app.services.job_page_service import JobPageService
 from app.services.job_service import UploadPayload
 from app.services.prepared_print_contract import render_key
-from tests.integration import test_calc_print_preparation as existing
-from tests.integration import test_print_layout_api
+from tests.support import calc_print_preparation as existing
+from tests.support import print_layout_api as test_print_layout_api
 from tests.unit.test_print_layout import workbook_bytes
 
 calc_fixture = existing.calc_fixture
@@ -479,7 +479,7 @@ def candidate_calc_activation(client, monkeypatch, request):
         )
         cell = next(c for c in version.layout_json["cells"] if c["id"] == "xlsx_C2")
         config.field_mappings.append(FieldMappingConfig(
-            mapping_id="layout_xlsx_C2", target_path="document.cattleName", label="Name",
+            mapping_id="layout_xlsx_C2", target_path="fields.cattleName", label="Name",
             **{k: cell[k] for k in ("x", "y", "width", "height")},
         ))
         client.app.state.storage.write_text(version.config_relative_path,

@@ -6,7 +6,7 @@ from PIL import Image
 
 from app.services import prepared_reference_geometry as geometry
 from app.services.renderer_stroke_probe_pixels import DIFFERENTIAL_POLICY, pack_delta
-from tests.unit.test_prepared_reference_geometry import reference, sample
+from tests.support.prepared_reference_geometry import reference, sample
 
 reference = reference
 sample = sample

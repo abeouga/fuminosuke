@@ -11,8 +11,8 @@ from PIL import Image, ImageDraw
 from app.db.models import ProcessingJob
 from app.services import prepared_reference_geometry as service
 from app.services.renderer_pdf_strokes import inventory
-from tests.unit import test_calc_reference_precision as precision
-from tests.unit import test_prepared_reference_geometry as existing
+from tests.support import calc_reference_precision as precision
+from tests.support import prepared_reference_geometry as existing
 
 reference = existing.reference
 prepared_sample = existing.sample

@@ -13,9 +13,9 @@ from app.ocr.transcription_models import TranscriptionItem
 from app.services import paged_transcription_resources as resources
 from app.services.print_layout_service import digest
 from tests.integration.test_job_pages import execution, pages_case  # noqa: F401
-from tests.integration.test_paged_call_budget import accepted_openai_case
-from tests.integration.test_print_layout_api import print_template  # noqa: F401
-from tests.unit.test_openai_call_budget import _response
+from tests.support.openai_call_budget import _response
+from tests.support.paged_call_budget import accepted_openai_case
+from tests.support.print_layout_api import print_template  # noqa: F401
 
 
 def test_acceptance_to_both_page_requests_uses_saved_prompt(pages_case, monkeypatch):  # noqa: F811

@@ -4,7 +4,7 @@ from copy import deepcopy
 import pytest
 
 from app.services import prepared_reference_geometry as geometry
-from tests.unit.test_prepared_reference_geometry import (
+from tests.support.prepared_reference_geometry import (
     EDGES,
     bind_images,
     image_bytes,

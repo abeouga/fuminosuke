@@ -1,8 +1,8 @@
 """Real fixed-runtime preparation + glyph qualification, on a synthetic workbook."""
 from app.db.models import TemplateVersion
 from app.services import print_preparation_service as preparation
-from tests.integration import test_print_preparation as existing
 from tests.integration.test_wsl_glyph_helper import glyph_runtime
+from tests.support import print_preparation as existing
 
 glyph_runtime = glyph_runtime
 print_template = existing.print_template

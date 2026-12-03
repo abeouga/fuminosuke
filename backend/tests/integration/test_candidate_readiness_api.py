@@ -31,7 +31,7 @@ from tests.unit.test_wsl_environment_qualification import sample_host
 def reviewed_pages(client, request, monkeypatch):
     """Prepare two mapped pages, with no formal qualification at any point."""
     from app.services import print_preparation_service as preparation
-    from tests.integration import test_print_layout_api
+    from tests.support import print_layout_api as test_print_layout_api
     from tests.unit.test_print_layout import workbook_bytes
 
     content = workbook_bytes(rows=33, manual=9)
@@ -43,7 +43,7 @@ def reviewed_pages(client, request, monkeypatch):
             client.app.state.storage.read_bytes(version.config_relative_path).decode())
         cell = next(c for c in version.layout_json["cells"] if c["id"] == "xlsx_C2")
         config.field_mappings.append(FieldMappingConfig(
-            mapping_id="layout_xlsx_C2", target_path="document.cattleName", label="Name",
+            mapping_id="layout_xlsx_C2", target_path="fields.cattleName", label="Name",
             **{k: cell[k] for k in ("x", "y", "width", "height")},
         ))
         client.app.state.storage.write_text(version.config_relative_path,

@@ -4,7 +4,7 @@ import json
 
 from app.db.models import TemplateVersion
 from app.domain.print_layout import print_error
-from tests.integration.test_print_layout_api import body, print_template  # noqa: F401
+from tests.support.print_layout_api import body, print_template  # noqa: F401
 
 
 def save(client, version_id):

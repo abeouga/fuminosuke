@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 from app.db.models import JobArtifact, ProcessingJob, TemplateVersion
 from app.services import print_preparation_service as preparation
 from app.services import reference_qualification_service as qualification
-from tests.integration import test_print_preparation as existing
 from tests.integration import test_wsl_frozen_runtime as runtime_tests
+from tests.support import print_preparation as existing
 
 prepared_fixture = existing.prepared_fixture
 print_template = existing.print_template

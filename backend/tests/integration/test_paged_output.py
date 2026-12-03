@@ -13,7 +13,7 @@ from app.services.print_layout_service import digest
 from tests.integration.test_job_pages import pages_case  # noqa: F401
 from tests.integration.test_paged_confirmation import body, ready
 from tests.integration.test_paged_review import edit_payload, reviewed_case  # noqa: F401
-from tests.integration.test_print_layout_api import print_template  # noqa: F401
+from tests.support.print_layout_api import print_template  # noqa: F401
 
 
 def test_confirmed_all_page_output_uses_owned_snapshot_and_never_changes_results(
