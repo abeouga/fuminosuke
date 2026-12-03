@@ -8,6 +8,7 @@ to see that it asks the database, and the MCP tools ask the API, no more often.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import re
 from collections.abc import Callable, Iterator
@@ -22,11 +23,14 @@ from sqlalchemy import event, select
 
 from app.core.config import RawSettings, Settings
 from app.db.base import Base
-from app.db.models import TemplateVersion
+from app.db.models import PagedReview, PagedReviewRevision, ProcessingJob, TemplateVersion
 from app.db.session import Database
+from app.domain.template_config import TemplateConfig
 from app.main import create_app
 from app.mcp_server import server as mcp_server
 from app.mcp_server.client import FuminosukeClient
+from app.services.paged_document_snapshot import output_bindings
+from app.services.print_layout_service import digest
 from tests.integration.test_data_integrity_rules import _active_version, _read
 
 STRUCTURED = "/api/v2/structured"
@@ -67,6 +71,77 @@ def _confirmed(client: TestClient, version_id: str, amount: str, note: str, *, s
     return job_id
 
 
+def _paged(client: TestClient, single_job_id: str, amount: str, note: str) -> str:
+    """A two-page document of the single document's template (金額 on page 1, 備考 on page 2),
+    confirmed through the API. Its acceptance is stored as rows: accepting a multi-page
+    reading needs a print layout and a workbook, which this shelf has no use for."""
+    state = client.app.state
+    reading = client.get(f"/api/v1/ocr-jobs/{single_job_id}/result").json()["result"]
+    with state.database.session() as session:
+        single = session.get(ProcessingJob, single_job_id)
+        version = session.get(TemplateVersion, single.template_version_id)
+        accepted = single.config_snapshot_json
+        config = TemplateConfig.model_validate_json(
+            state.storage.read_bytes(version.config_relative_path),
+        ).model_dump(mode="json", by_alias=True)
+    mappings = {m["mappingId"]: m for m in config["fieldMappings"]}
+    pages, results = [], {}
+    for number, (key, value) in enumerate((("amount", amount), ("note", note)), start=1):
+        page_id = f"page-{number}"
+        pages.append({
+            "pageId": page_id, "pageNumber": number, "pageRange": "A1:D10",
+            "inputId": f"input-{number}", "inputRevision": 1, "inputSha256": "0" * 64,
+            "templateSnapshot": {"cleanTemplateSha256": "0" * 64},
+            "fieldMappings": [mappings[key]],
+            "fields": [{"cellId": f"c{number}", "sourceRange": f"B{number}", "bindings": [
+                {"mappingId": key, "targetPath": mappings[key]["targetPath"]},
+            ]}],
+        })
+        document = copy.deepcopy(reading)
+        for other, field in document["fields"].items():
+            field.update(raw=None, normalized=None)
+            if other == key:
+                field.update(raw=value, normalized=value, status="readable")
+        results[page_id] = {"result": document, "validation": {"valid": True}}
+    workbook = {"sha256": "0" * 64}
+    bundle = {
+        "schemaVersion": 2, "pages": pages,
+        "printLayout": {"sourceSha256": "0" * 64, "sheetName": "S", "layoutSha256": digest({})},
+        "documentSnapshot": {
+            "schemaVersion": 1, "templateId": version.template_id,
+            "templateVersionId": version.id, "config": config, "layout": {},
+            "reviewStructure": accepted["reviewStructure"],
+            "logicalFieldIds": accepted["logicalFieldIds"],
+            "outputBindings": output_bindings(pages),
+            "spreadsheetOutput": {"sourceWorkbook": workbook, "sourceSheetName": "S"},
+            "sourceWorkbook": {"sha256": "0" * 64, "sourceIdentity": workbook},
+        },
+    }
+    snapshot = {"jobPages": bundle, "jobPagesSha256": digest(bundle)}
+    with state.database.session() as session:
+        job = ProcessingJob(
+            job_type="EXTRACT_DOCUMENT", status="REVIEW_REQUIRED", request_hash="p" * 64,
+            template_version_id=version.id, config_snapshot_json=snapshot,
+        )
+        session.add(job)
+        session.flush()
+        session.add(PagedReview(
+            job_id=job.id, snapshot_sha256=snapshot["jobPagesSha256"], raw_pages_json=results,
+            current_pages_json=copy.deepcopy(results), revision=1,
+        ))
+        session.flush()
+        session.add(
+            PagedReviewRevision(job_id=job.id, revision=1, source="OCR", pages_json=results),
+        )
+        session.commit()
+        job_id = job.id
+    confirmed = client.post(f"/api/v1/ocr-jobs/{job_id}/page-review/confirm", json={
+        "baseRevision": 1, "reviewedPageIds": ["page-1", "page-2"], "documentName": note,
+    })
+    assert confirmed.status_code == 200, confirmed.text
+    return job_id
+
+
 def _template(client: TestClient, name: str) -> tuple[str, str]:
     """A template whose documents are named by their 備考."""
     template_id, version_id = _active_version(client, name)
@@ -78,16 +153,16 @@ def _template(client: TestClient, name: str) -> tuple[str, str]:
 
 
 def _shelf(client: TestClient, copies: int) -> dict[str, str]:
-    """台帳 and 日報. Each copy adds to 台帳 a document updated once, another document and an
-    unconfirmed reading, a document to 日報, and a template moved to the trash with its
-    document."""
+    """台帳 and 日報. Each copy adds to 台帳 a document updated once, another document, a
+    two-page document and an unconfirmed reading, a document to 日報, and a template moved to
+    the trash with its document."""
     ids: dict[str, str] = {}
     ids["ledger"], ids["ledger_version"] = _template(client, "台帳")
     ids["daily"], daily = _template(client, "日報")
     seeds = iter(range(51, 100))
-    for copy in range(copies):
-        name = "" if copy == 0 else str(copy + 1)
-        key = "" if copy == 0 else f"_{copy + 1}"
+    for number in range(1, copies + 1):
+        name = "" if number == 1 else str(number)
+        key = "" if number == 1 else f"_{number}"
         ledger = ids["ledger_version"]
         first = _confirmed(client, ledger, "1,000", f"はじめ{name}", seed=next(seeds))
         ids[f"first{key}"] = first
@@ -95,6 +170,7 @@ def _shelf(client: TestClient, copies: int) -> dict[str, str]:
             client, ledger, "1,500", f"はじめ{name}", seed=next(seeds), predecessor=first,
         )
         ids[f"second{key}"] = _confirmed(client, ledger, "1,500", f"ふたば{name}", seed=next(seeds))
+        ids[f"paged{key}"] = _paged(client, ids[f"second{key}"], "1,500", f"よつば{name}")
         ids[f"open{key}"] = _read(client, ledger, seed=next(seeds)).json()["jobId"]
         ids[f"day{key}"] = _confirmed(client, daily, "300", f"みっか{name}", seed=next(seeds))
         ids[f"trashed{key}"], trashed = _template(client, f"旧台帳{name}")
@@ -257,10 +333,11 @@ def test_a_document_reads_the_same_whatever_its_state(shelves) -> None:
 
     answers = {
         name: client.get(f"{STRUCTURED}/documents/{ids[name]}")
-        for name in ("first", "open", "thrown")
+        for name in ("first", "paged", "open", "thrown")
     }
 
-    # Replaced by its update but still readable; not confirmed; its template in the trash.
+    # Replaced by its update but still readable; on two pages; not confirmed; its template
+    # in the trash.
     assert {
         name: _plain({"status": r.status_code, "body": r.json()}, _names(client, ids))
         for name, r in answers.items()

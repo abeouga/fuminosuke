@@ -19,6 +19,20 @@
           "thumbnailUrl": "/api/v1/jobs/<day>/artifacts/alignedSource/thumbnail"
         },
         {
+          "jobId": "<paged>",
+          "kind": "paged",
+          "templateId": "<ledger>",
+          "templateVersionId": "<ledger_version>",
+          "templateName": "台帳",
+          "documentName": "よつば",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 2,
+          "identity": [],
+          "seriesId": "<paged>",
+          "seriesVersion": 1,
+          "thumbnailUrl": "/api/v1/jobs/<paged>/artifacts/page.page-1.alignedSource/thumbnail"
+        },
+        {
           "jobId": "<second>",
           "kind": "single",
           "templateId": "<ledger>",
@@ -54,6 +68,20 @@
     "body": {
       "contractVersion": "structured.v1",
       "items": [
+        {
+          "jobId": "<paged>",
+          "kind": "paged",
+          "templateId": "<ledger>",
+          "templateVersionId": "<ledger_version>",
+          "templateName": "台帳",
+          "documentName": "よつば",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 2,
+          "identity": [],
+          "seriesId": "<paged>",
+          "seriesVersion": 1,
+          "thumbnailUrl": "/api/v1/jobs/<paged>/artifacts/page.page-1.alignedSource/thumbnail"
+        },
         {
           "jobId": "<second>",
           "kind": "single",
@@ -235,6 +263,23 @@
       "contractVersion": "structured.v1",
       "items": [
         {
+          "jobId": "<paged>",
+          "kind": "paged",
+          "templateId": "<ledger>",
+          "templateVersionId": "<ledger_version>",
+          "templateName": "台帳",
+          "documentName": "よつば",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 2,
+          "identity": [],
+          "seriesId": "<paged>",
+          "seriesVersion": 1,
+          "thumbnailUrl": "/api/v1/jobs/<paged>/artifacts/page.page-1.alignedSource/thumbnail",
+          "matchedFieldIds": [
+            "amount"
+          ]
+        },
+        {
           "jobId": "<second>",
           "kind": "single",
           "templateId": "<ledger>",
@@ -269,7 +314,7 @@
           ]
         }
       ],
-      "total": 2,
+      "total": 3,
       "truncated": false
     }
   },
@@ -283,10 +328,23 @@
         "section": null,
         "tableTitle": null
       },
-      "result": "3000",
-      "countUsed": 2,
+      "result": "4500",
+      "countUsed": 3,
       "blank": 0,
       "used": [
+        {
+          "jobId": "<paged>",
+          "documentName": "よつば",
+          "fieldId": "amount",
+          "label": "金額",
+          "section": "基本項目",
+          "tableTitle": null,
+          "rowNumber": null,
+          "pageId": "page-1",
+          "value": "1,500",
+          "number": "1500",
+          "note": null
+        },
         {
           "jobId": "<second>",
           "documentName": "ふたば",
@@ -316,7 +374,7 @@
       ],
       "excluded": [],
       "at": [],
-      "documents": 2,
+      "documents": 3,
       "truncated": false
     }
   },
@@ -325,7 +383,7 @@
     "body": {
       "contractVersion": "structured.v1",
       "state": "answered",
-      "answer": "金額は、みっかが**「300」**、ふたばが**「1,500」**、はじめが**「1,500」**になっています。",
+      "answer": "4件の書類の金額を表にまとめました。入っているのは**4件**です。",
       "table": {
         "columns": [
           "書類",
@@ -335,6 +393,10 @@
           [
             "みっか",
             "300"
+          ],
+          [
+            "よつば",
+            "1,500"
           ],
           [
             "ふたば",
@@ -348,6 +410,10 @@
         "sources": [
           {
             "jobId": "<day>",
+            "fieldId": "amount"
+          },
+          {
+            "jobId": "<paged>",
             "fieldId": "amount"
           },
           {
@@ -373,6 +439,18 @@
           "status": "readable",
           "interpretedAs": null,
           "cropUrl": "/api/v1/jobs/<day>/artifacts/fieldCrop.amount.alignedColor"
+        },
+        {
+          "jobId": "<paged>",
+          "documentName": "よつば",
+          "fieldId": "amount",
+          "targetPath": "fields.amount",
+          "label": "よつば・金額",
+          "raw": "1,500",
+          "value": "1,500",
+          "status": "readable",
+          "interpretedAs": null,
+          "cropUrl": "/api/v1/jobs/<paged>/artifacts/page.page-1.fieldCrop.amount.alignedColor"
         },
         {
           "jobId": "<second>",
@@ -466,6 +544,10 @@
           "documentName": "みっか"
         },
         {
+          "jobId": "<paged>",
+          "documentName": "よつば"
+        },
+        {
           "jobId": "<second>",
           "documentName": "ふたば"
         },
@@ -480,6 +562,47 @@
   },
   "mcp search_documents": {
     "documents": [
+      {
+        "document_id": "<paged>",
+        "document_name": "よつば",
+        "template_id": "<ledger>",
+        "template_name": "台帳",
+        "version": 1,
+        "confirmed_at": "0000-00-00T00:00:00+09:00",
+        "identity": [],
+        "matched": [
+          {
+            "kind": "document",
+            "source_id": "<paged>",
+            "label": "台帳「よつば」の金額",
+            "location": {
+              "template_id": "<ledger>",
+              "template_name": "台帳",
+              "document_name": "よつば",
+              "field_id": "amount",
+              "field_label": "金額",
+              "section": "基本項目",
+              "table_id": null,
+              "table_title": null,
+              "row_number": null,
+              "column_id": null,
+              "page_id": "page-1",
+              "box": {
+                "x": 120.0,
+                "y": 20.0,
+                "width": 240.0,
+                "height": 80.0
+              },
+              "crop_url": "http://localhost/api/v1/jobs/<paged>/artifacts/page.page-1.fieldCrop.amount.alignedColor",
+              "image_url": "http://localhost/api/v1/jobs/<paged>/artifacts/page.page-1.alignedSource"
+            },
+            "value": "1,500",
+            "embed_url": null,
+            "stored_value": null,
+            "status": "readable"
+          }
+        ]
+      },
       {
         "document_id": "<second>",
         "document_name": "ふたば",
@@ -563,9 +686,9 @@
         ]
       }
     ],
-    "total": 2,
+    "total": 3,
     "truncated": false,
-    "summary": "条件に合う確定済みの書類は2件です。"
+    "summary": "条件に合う確定済みの書類は3件です。"
   },
   "mcp aggregate": {
     "operation": "sum",
@@ -574,11 +697,43 @@
       "template_id": "<ledger>",
       "name": "台帳"
     },
-    "result": "3000",
-    "count_used": 2,
+    "result": "4500",
+    "count_used": 3,
     "blank": 0,
-    "documents": 2,
+    "documents": 3,
     "used": [
+      {
+        "kind": "document",
+        "source_id": "<paged>",
+        "label": "台帳「よつば」の金額",
+        "location": {
+          "template_id": "<ledger>",
+          "template_name": "台帳",
+          "document_name": "よつば",
+          "field_id": "amount",
+          "field_label": "金額",
+          "section": "基本項目",
+          "table_id": null,
+          "table_title": null,
+          "row_number": null,
+          "column_id": null,
+          "page_id": "page-1",
+          "box": {
+            "x": 120.0,
+            "y": 20.0,
+            "width": 240.0,
+            "height": 80.0
+          },
+          "crop_url": "http://localhost/api/v1/jobs/<paged>/artifacts/page.page-1.fieldCrop.amount.alignedColor",
+          "image_url": "http://localhost/api/v1/jobs/<paged>/artifacts/page.page-1.alignedSource"
+        },
+        "value": "1,500",
+        "embed_url": null,
+        "stored_value": null,
+        "status": "readable",
+        "number": "1500",
+        "note": null
+      },
       {
         "kind": "document",
         "source_id": "<second>",
@@ -647,7 +802,7 @@
     "excluded": [],
     "at": [],
     "truncated": false,
-    "summary": "台帳の確定済みの書類2件の金額の合計は 3,000 です（2件）。"
+    "summary": "台帳の確定済みの書類3件の金額の合計は 4,500 です（3件）。"
   },
   "update candidates": {
     "status": 200,
@@ -762,6 +917,111 @@
             "status": "readable",
             "reviewReason": null,
             "cropUrl": "/api/v1/jobs/<first>/artifacts/fieldCrop.note.alignedColor",
+            "box": {
+              "x": 120.0,
+              "y": 120.0,
+              "width": 240.0,
+              "height": 80.0
+            },
+            "choice": false,
+            "choiceLabels": null
+          }
+        ],
+        "tables": [],
+        "extraFields": [],
+        "joinedFields": [],
+        "headings": [],
+        "blocks": [
+          {
+            "kind": "independent",
+            "id": null,
+            "fieldIds": [
+              "amount",
+              "note"
+            ],
+            "paths": [
+              "fields.amount",
+              "fields.note"
+            ],
+            "attachedId": null,
+            "attachedFieldIds": [],
+            "itemGroups": []
+          }
+        ]
+      }
+    },
+    "paged": {
+      "status": 200,
+      "body": {
+        "jobId": "<paged>",
+        "kind": "paged",
+        "templateId": "<ledger>",
+        "templateVersionId": "<ledger_version>",
+        "templateName": "台帳",
+        "documentName": "よつば",
+        "confirmedAt": "0000-00-00T00:00:00.000000",
+        "confirmedRevision": 2,
+        "identity": [],
+        "seriesId": "<paged>",
+        "seriesVersion": 1,
+        "thumbnailUrl": "/api/v1/jobs/<paged>/artifacts/page.page-1.alignedSource/thumbnail",
+        "schemaVersion": "structured-document.v1",
+        "pages": [
+          {
+            "pageId": "page-1",
+            "pageNumber": 1,
+            "imageUrl": "/api/v1/jobs/<paged>/artifacts/page.page-1.alignedSource"
+          },
+          {
+            "pageId": "page-2",
+            "pageNumber": 2,
+            "imageUrl": "/api/v1/jobs/<paged>/artifacts/page.page-2.alignedSource"
+          }
+        ],
+        "fields": [
+          {
+            "fieldId": "amount",
+            "logicalFieldId": "<id>",
+            "key": "amount",
+            "targetPath": "fields.amount",
+            "label": "金額",
+            "section": "基本項目",
+            "pageId": "page-1",
+            "tableId": null,
+            "rowNumber": null,
+            "columnId": null,
+            "raw": "1,500",
+            "normalized": "1,500",
+            "value": "1,500",
+            "status": "readable",
+            "reviewReason": null,
+            "cropUrl": "/api/v1/jobs/<paged>/artifacts/page.page-1.fieldCrop.amount.alignedColor",
+            "box": {
+              "x": 120.0,
+              "y": 20.0,
+              "width": 240.0,
+              "height": 80.0
+            },
+            "choice": false,
+            "choiceLabels": null
+          },
+          {
+            "fieldId": "note",
+            "logicalFieldId": "<id>",
+            "key": "note",
+            "targetPath": "fields.note",
+            "label": "備考",
+            "section": "基本項目",
+            "pageId": "page-2",
+            "tableId": null,
+            "rowNumber": null,
+            "columnId": null,
+            "raw": "よつば",
+            "normalized": "よつば",
+            "value": "よつば",
+            "status": "readable",
+            "reviewReason": null,
+            "cropUrl": "/api/v1/jobs/<paged>/artifacts/page.page-2.fieldCrop.note.alignedColor",
             "box": {
               "x": 120.0,
               "y": 120.0,
