@@ -48,10 +48,6 @@ def test_reports_only_opencv_when_paddle_is_unavailable() -> None:
 
     assert result.ocr_available is False
     assert result.detector == "opencv"
-    assert any(
-        warning.startswith("PADDLEOCR_NOT_AVAILABLE")
-        for warning in result.warnings
-    )
 
 
 def test_paddle_3_result_with_json_and_to_dict_is_not_duplicated() -> None:

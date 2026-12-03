@@ -3,7 +3,6 @@ import numpy as np
 
 from app.domain.ocr_models import ReadingStatus
 from app.domain.template_config import (
-    ExportConfig,
     FieldMappingConfig,
     MarkOptionConfig,
     RegistrationConfig,
@@ -52,7 +51,6 @@ def mark_config() -> TemplateConfig:
             )
         ],
         marks=[],
-        export=ExportConfig(csv_columns=[]),
     )
 
 
@@ -71,7 +69,7 @@ def test_detects_a_pencil_circle_by_comparing_with_the_blank_template() -> None:
     assert results[1].status == "blank"
 
 
-def test_combines_detected_options_in_template_order() -> None:
+def test_detected_options_do_not_decide_a_printed_choice() -> None:
     mapping = mark_config().field_mappings[0]
     state = OcrRequestPreparer._mark_state(
         mapping,
@@ -81,7 +79,7 @@ def test_combines_detected_options_in_template_order() -> None:
         ],
     )
 
-    assert state == (ReadingStatus.READABLE, "双・早", None)
+    assert state == (ReadingStatus.UNCERTAIN, None, "MARK_CHOICE_UNRESOLVED")
 
 
 def test_manual_choice_is_not_detected_or_sent_to_automatic_resolution() -> None:
@@ -101,5 +99,5 @@ def test_manual_choice_is_not_detected_or_sent_to_automatic_resolution() -> None
     assert OcrRequestPreparer._mark_state(manual_mapping, []) == (
         ReadingStatus.UNCERTAIN,
         None,
-        "MANUAL_CHOICE_REQUIRED",
+        "MARK_CHOICE_UNRESOLVED",
     )
