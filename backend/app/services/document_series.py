@@ -15,7 +15,7 @@ the same template version and fieldMappingHash; values outside the mappings are 
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any
 
 from sqlalchemy import inspect, select
@@ -150,6 +150,19 @@ class DocumentSeries:
         job = self._session.get(ProcessingJob, link.job_id)
         assert job is not None  # Deleting a job deletes its link first (delete_job_rows).
         return link, job
+
+    def held(self, job_ids: Collection[str]) -> set[str]:
+        """Of these jobs, the ones whose successor still holds them (not RELEASED_STATES)."""
+        if not self._enabled or not job_ids:
+            return set()
+        return set(self._session.scalars(
+            select(DocumentSeriesLink.predecessor_job_id)
+            .join(ProcessingJob, ProcessingJob.id == DocumentSeriesLink.job_id)
+            .where(
+                DocumentSeriesLink.predecessor_job_id.in_(job_ids),
+                ProcessingJob.status.not_in(RELEASED_STATES),
+            )
+        ))
 
     def view(self) -> tuple[set[str], dict[str, tuple[str, int]]]:
         """(jobs superseded by a confirmed successor, job -> (seriesId, version number))."""
@@ -424,18 +437,18 @@ def series_candidates(
     summaries = StructuredDocumentService(database).list(
         limit=limit, template_id=template_id, query=query
     )
-    items: list[dict[str, Any]] = []
+    singles = [summary for summary in summaries if summary["kind"] == "single"]
     with database.session() as session:
-        series = DocumentSeries(session)
-        for summary in summaries:
-            if summary["kind"] != "single":
-                continue
-            reason: str | None = None
-            if summary["templateVersionId"] != template_version_id:
-                reason = "テンプレートの版が違うため更新にできません。"
-            else:
-                found = series.successor_of(summary["jobId"])
-                if found is not None and found[1].status not in RELEASED_STATES:
-                    reason = "更新中の読み取りがあります。"
-            items.append({**summary, "selectable": reason is None, "reason": reason})
+        held = DocumentSeries(session).held([
+            summary["jobId"] for summary in singles
+            if summary["templateVersionId"] == template_version_id
+        ])
+    items: list[dict[str, Any]] = []
+    for summary in singles:
+        reason: str | None = None
+        if summary["templateVersionId"] != template_version_id:
+            reason = "テンプレートの版が違うため更新にできません。"
+        elif summary["jobId"] in held:
+            reason = "更新中の読み取りがあります。"
+        items.append({**summary, "selectable": reason is None, "reason": reason})
     return items
