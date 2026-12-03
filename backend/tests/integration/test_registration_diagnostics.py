@@ -13,6 +13,7 @@ from app.db.base import Base
 from app.db.models import JobArtifact, JobInput, ProcessingJob
 from app.db.session import Database
 from app.domain.template_config import FieldMappingConfig, load_template_config
+from app.extraction.handwriting_isolator import HandwritingIsolator
 from app.jobs.runner import JobRunner
 from app.services.extraction_service import ImageExtractionService
 from app.storage.local_storage import LocalStorageService
@@ -39,7 +40,7 @@ def test_failed_registration_persists_snapshot_diagnostics_before_cropping(
     config = load_template_config().model_copy(update={
         "canonical_width": 1240, "canonical_height": 1754,
         "regions": [], "marks": [], "field_mappings": [FieldMappingConfig(
-            mapping_id="field-identity", target_path="document.cattleName", label="name",
+            mapping_id="field-identity", target_path="fields.cattleName", label="name",
             x=180, y=160, width=240, height=180, padding=0, enabled=True,
         )],
     })
@@ -79,7 +80,7 @@ def test_failed_registration_persists_snapshot_diagnostics_before_cropping(
     def forbidden(*args: object, **kwargs: object) -> None:
         pytest.fail("Registration failure must not continue to handwriting extraction")
 
-    monkeypatch.setattr(service._isolator, "isolate", forbidden)
+    monkeypatch.setattr(HandwritingIsolator, "isolate", forbidden)
     runner = JobRunner(
         database=database, settings=settings, storage=storage, handler=service.process,
         worker_count=1,

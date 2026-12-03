@@ -88,12 +88,14 @@ def test_invalid_saved_pages_are_rejected(mutation):
 def test_fractional_scale_and_source_mismatch_are_not_hidden():
     content, plan = case([15])
     plan["commonScale"] = 0.987
-    with pytest.raises(AppError, match="fractional"):
+    with pytest.raises(AppError) as caught:
         workbook_copy(content, plan)
+    assert caught.value.code == "UNSUPPORTED_XLSX_FEATURE"
     plan["commonScale"] = 1
     plan["sourceSha256"] = "0" * 64
-    with pytest.raises(AppError, match="SHA"):
+    with pytest.raises(AppError) as caught:
         workbook_copy(content, plan)
+    assert caught.value.code == "SOURCE_CHANGED"
 
 
 def test_unreferenced_worksheet_part_is_not_rewritten():

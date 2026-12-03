@@ -50,6 +50,7 @@ def test_template_upload_is_queued_and_processed(client: TestClient) -> None:
 
         saved = session.get(TemplateVersion, version["id"])
         assert saved is not None
+        revision = saved.revision
         config = parse_template_config(
             client.app.state.storage.read_bytes(saved.config_relative_path).decode("utf-8")
         )
@@ -68,7 +69,10 @@ def test_template_upload_is_queued_and_processed(client: TestClient) -> None:
     assert protected_delete.status_code == 409
     assert protected_delete.json()["code"] == "JOB_IN_USE"
 
-    reprocessed = client.post(f"/api/v1/template-versions/{version['id']}/reprocess")
+    reprocessed = client.post(
+        f"/api/v1/template-versions/{version['id']}/reprocess",
+        params={"expectedRevision": revision},
+    )
     assert reprocessed.status_code == 202
     for _ in range(500):
         detail = client.get(f"/api/v1/jobs/{job_id}").json()

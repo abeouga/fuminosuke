@@ -4,6 +4,7 @@ import asyncio
 import copy
 import json
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 
 import pytest
@@ -24,6 +25,7 @@ from app.layout_analysis.models import LayoutDefinition
 from app.repositories.template_repository import TemplateRepository
 from app.services.job_service import JobService
 from app.services.layout_service import LayoutService
+from app.services.template_authoring_service import TemplateAuthoringService
 from app.services.template_management_service import TemplateManagementService
 from app.template_packages.activation_service import TemplatePackageActivationService
 
@@ -45,9 +47,8 @@ def test_shared_mark_validation_cases(case):
     state = "valid" if error is None else "unassigned" if not mark["targetPath"] else "incomplete"
     assert state == case["state"]
     if state == "incomplete":
-        assert "mark_incomplete" in error.detail
-        assert "choice" in error.detail
-        assert mark["targetPath"] in error.detail
+        # The person sees the cell's label; the field error points at the exact set.
+        assert "不完全選択" in error.detail
         assert error.field_errors[0].field == "cells.mark_incomplete.markSets.choice.options"
 
 
@@ -97,7 +98,13 @@ def test_failed_draft_preserves_mappings_and_identity_and_blocks_consumers(
         version_id = version.id
     service = LayoutService(database, storage)
     management = TemplateManagementService(database, storage)
-    service.save(version_id, LayoutDefinition.model_validate(valid_subset))
+    authoring = TemplateAuthoringService(database, storage)
+
+    def revision() -> int:
+        with database.session() as session:
+            return session.get(TemplateVersion, version_id).revision
+
+    authoring.save(version_id, revision(), LayoutDefinition.model_validate(valid_subset))
     mappings = management.get_field_mappings(version_id)[2]
     saved_mark = next(mapping for mapping in mappings if mapping.mapping_type == "mark")
     assert saved_mark.mark_recognition_mode == recognition_mode
@@ -110,8 +117,11 @@ def test_failed_draft_preserves_mappings_and_identity_and_blocks_consumers(
         match_role="primary",
         display_role="title",
     )
-    management.save_field_mappings(
-        version_id, mappings, document_identity=identity, document_identity_fields=[identity]
+    authoring.save(
+        version_id,
+        revision(),
+        LayoutDefinition.model_validate(valid_subset),
+        document_identity_fields=[identity],
     )
     before_bytes = storage.read_bytes(config_path)
 
@@ -128,34 +138,21 @@ def test_failed_draft_preserves_mappings_and_identity_and_blocks_consumers(
 
     before_identity = identities()
     assert len(before_identity) == 2 and all(row[2] for row in before_identity)
-    with patch.object(
-        TemplateManagementService,
-        "save_field_mappings",
-        side_effect=AssertionError("invalid layout must not persist mappings"),
-    ):
-        response = client.put(f"/api/v1/template-versions/{version_id}/layout", json=payload)
-    assert response.status_code == 200
-    assert LayoutDefinition.model_validate(response.json()).relations == (
-        LayoutDefinition.model_validate(payload).relations
-    )
+    saved = authoring.save(version_id, revision(), LayoutDefinition.model_validate(payload))
+    assert saved["layout"].relations == LayoutDefinition.model_validate(payload).relations
     assert storage.read_bytes(config_path) == before_bytes
     assert identities() == before_identity
     assert management.get_field_mappings(version_id)[2] == mappings
     fetched = client.get(f"/api/v1/template-versions/{version_id}/field-mappings").json()
     assert fetched["validForOcr"] is False
-    assert fetched["documentIdentity"]["mappingId"] == identity.mapping_id
     assert fetched["documentIdentityFields"][0]["mappingId"] == identity.mapping_id
-    assert any(
-        "MARK_OPTIONS_REQUIRED" in warning and "mark_incomplete" in warning
-        for warning in fetched["warnings"]
-    )
+    assert any("不完全選択" in warning for warning in fetched["warnings"])
     assert fetched["fieldErrors"][0]["field"] == "cells.mark_incomplete.markSets.choice.options"
     job_service = client.app.state.job_service
     with pytest.raises(AppError) as rejected:
         asyncio.run(
             job_service.create_ocr_job(
                 template_version_id=version_id,
-                mother_individual_id=None,
                 upload=None,
                 ocr_enabled=True,
                 idempotency_key=None,
@@ -170,7 +167,9 @@ def test_failed_draft_preserves_mappings_and_identity_and_blocks_consumers(
         with pytest.raises(AppError, match="選択肢"):
             TemplateRepository(session).approve(version_id)
         with pytest.raises(AppError, match="選択肢"):
-            JobService._field_mapping_snapshot(object(), version, required=False, config=config)
+            JobService._field_mapping_snapshot(
+                cast(JobService, object()), version, required=False, config=config
+            )
     with (
         patch.object(
             LayoutService,
@@ -210,6 +209,7 @@ def test_failed_draft_preserves_mappings_and_identity_and_blocks_consumers(
         TemplatePackageActivationService(database).activate(
             installation_id,
             expected_active_version_id=None,
+            expected_revision=revision(),
             owner_key="test",
         )
     assert activation.value.code == "MARK_OPTIONS_REQUIRED"
@@ -217,8 +217,7 @@ def test_failed_draft_preserves_mappings_and_identity_and_blocks_consumers(
     assert identities() == before_identity
 
     payload["cells"][2]["markSets"][0]["options"] = [FIXTURE["option"]]
-    repaired = client.put(f"/api/v1/template-versions/{version_id}/layout", json=payload)
-    assert repaired.status_code == 200
+    authoring.save(version_id, revision(), LayoutDefinition.model_validate(payload))
     persisted = management.get_field_mappings(version_id)[2]
     assert [m.mapping_type for m in persisted] == ["text", "mark", "mark"]
     assert persisted[:2] == mappings
@@ -226,6 +225,6 @@ def test_failed_draft_preserves_mappings_and_identity_and_blocks_consumers(
     fetched = client.get(f"/api/v1/template-versions/{version_id}/field-mappings").json()
     assert fetched["validForOcr"] is True
     assert fetched["fieldErrors"] == []
-    assert fetched["documentIdentity"]["mappingId"] == identity.mapping_id
+    assert fetched["documentIdentityFields"][0]["mappingId"] == identity.mapping_id
     with database.session() as session:
         assert session.get(TemplateVersion, version_id).quality_json["layoutFinalized"] is True

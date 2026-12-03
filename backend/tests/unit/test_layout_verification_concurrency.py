@@ -15,10 +15,10 @@ from app.db.base import Base
 from app.db.models import JobArtifact, ProcessingJob, Template, TemplateVersion
 from app.db.session import Database
 from app.domain.enums import JobStatus, JobType, TemplateMode, TemplateVersionStatus
-from app.domain.template_config import FieldMappingConfig
 from app.layout_analysis.models import LayoutCell, LayoutDefinition, LayoutRelation
 from app.repositories.template_repository import TemplateRepository
 from app.services.layout_service import LayoutService, _HandwritingFinalization
+from app.services.template_authoring_service import TemplateAuthoringService
 from app.services.template_management_service import TemplateManagementService
 from app.storage.local_storage import LocalStorageService
 
@@ -56,7 +56,7 @@ def _layout(*, label: str = "Cow name") -> LayoutDefinition:
                 label_cell_ids=["label"],
                 axis="horizontal",
                 order=1,
-                target_path="document.cattleName",
+                target_path="fields.cattleName",
             )
         ],
     )
@@ -155,7 +155,7 @@ def _seed_version(
         "fieldMappings": [
             {
                 "mappingId": "layout_input",
-                "targetPath": "document.cattleName",
+                "targetPath": "fields.cattleName",
                 "label": "Cow name",
                 "x": 20,
                 "y": 2,
@@ -167,7 +167,6 @@ def _seed_version(
             }
         ],
         "marks": [],
-        "export": {"csvColumns": []},
     }
     storage.write_text(
         config_path,
@@ -236,7 +235,7 @@ def test_successful_verification_stores_its_input_fingerprint(
         database.dispose()
 
 
-@pytest.mark.parametrize("mutation", ["layout", "mapping", "mask"])
+@pytest.mark.parametrize("mutation", ["layout", "mask"])
 def test_verification_rejects_inputs_changed_by_another_thread(
     settings_factory: Callable[..., Settings],
     monkeypatch: pytest.MonkeyPatch,
@@ -274,24 +273,13 @@ def test_verification_rejects_inputs_changed_by_another_thread(
                 assert in_progress is not None
                 assert in_progress.quality_json["layoutVerified"] is False
                 assert "layoutVerificationFingerprint" not in in_progress.quality_json
+                revision = in_progress.revision
 
             try:
                 if mutation == "layout":
-                    service.save(version_id, _layout(label="Updated cow name"))
-                elif mutation == "mapping":
-                    TemplateManagementService(database, storage).save_field_mappings(
-                        version_id,
-                        [
-                            FieldMappingConfig(
-                                mapping_id="layout_input",
-                                target_path="document.cattleName",
-                                label="Updated mapping",
-                                x=20,
-                                y=2,
-                                width=40,
-                                height=12,
-                            )
-                        ],
+                    # Field mappings are saved together with the layout.
+                    TemplateAuthoringService(database, storage).save(
+                        version_id, revision, _layout(label="Updated cow name")
                     )
                 else:
                     TemplateManagementService(database, storage).save_edited_mask(
@@ -310,7 +298,7 @@ def test_verification_rejects_inputs_changed_by_another_thread(
                 verification.result(timeout=5)
 
         assert caught.value.status == 409
-        assert caught.value.code == "LAYOUT_VERIFICATION_CONFLICT"
+        assert caught.value.code == "REVISION_CONFLICT"
         with database.session() as session:
             version = TemplateRepository(session).get_version(version_id)
             assert version is not None

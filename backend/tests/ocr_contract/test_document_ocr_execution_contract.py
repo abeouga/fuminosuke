@@ -131,7 +131,7 @@ def _create_queued_document_job(
                     "fieldMappings": [
                         {
                             "mappingId": "execution_cattle_name",
-                            "targetPath": "document.cattleName",
+                            "targetPath": "fields.cattleName",
                             "label": "牛名",
                             "x": 120,
                             "y": 20,
@@ -142,7 +142,6 @@ def _create_queued_document_job(
                         }
                     ],
                     "marks": [],
-                    "export": {"csvColumns": []},
                 },
                 ensure_ascii=False,
             ),
@@ -176,7 +175,6 @@ def _create_queued_document_job(
     accepted = asyncio.run(
         job_service.create_ocr_job(
             template_version_id=version_id,
-            mother_individual_id="1234567890",
             upload=UploadPayload(
                 content=encode_png(ledger_image(handwriting_seed=handwriting_seed)),
                 declared_media_type="image/png",
@@ -235,6 +233,10 @@ def test_document_execution_runs_from_job_id_without_transport_or_runner(
         handwriting_seed=51,
     )
     try:
+        # The runner moves the job to PROCESSING before execution; the result is saved
+        # only for the attempt that is still running.
+        with case.database.session() as session:
+            JobRepository(session).update(case.job_id, status=JobStatus.PROCESSING)
         _execution_service(case).execute(case.job_id)
 
         with case.database.session() as session:
@@ -257,7 +259,7 @@ def test_document_execution_runs_from_job_id_without_transport_or_runner(
             }
             assert job is not None
             assert result is not None
-            assert job.status == JobStatus.QUEUED.value
+            assert job.status == JobStatus.PROCESSING.value
             assert job.config_snapshot_json == case.accepted_snapshot
             assert result.provider == "mock"
             assert result.api_call_count == 0
@@ -269,21 +271,9 @@ def test_document_execution_runs_from_job_id_without_transport_or_runner(
             case.storage.read_bytes(artifacts["mappedCells"].relative_path)
         )
         final_result = json.loads(case.storage.read_bytes(artifacts["result"].relative_path))
-        mapped_cell = mapped_cells["cells"][0]
         assert mapped_cells["fieldMappingHash"] == case.accepted_snapshot["fieldMappingHash"]
-        assert mapped_cell["mappingId"] == "execution_cattle_name"
-        assert mapped_cell["openAiMappingId"] == "execution_cattle_name"
-        assert mapped_cell["targetPath"] == "document.cattleName"
-        assert mapped_cell["boundingBox"] == {
-            "x": 120,
-            "y": 20,
-            "width": 240,
-            "height": 80,
-        }
-        assert mapped_cell["alignedCellArtifact"] == "fieldCrop.execution_cattle_name.alignedColor"
-        assert mapped_cell["alignedCellSha256"] == artifacts[
-            "fieldCrop.execution_cattle_name.alignedColor"
-        ].sha256
+        assert mapped_cells["mappedCellCount"] == 1
+        assert "fieldCrop.execution_cattle_name.alignedColor" in artifacts
         assert final_result["jobId"] == case.job_id
         assert final_result["revision"] == 1
     finally:

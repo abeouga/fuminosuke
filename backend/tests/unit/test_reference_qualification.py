@@ -78,8 +78,9 @@ def test_utf16_entities_are_rejected_without_parsing():
         '<?xml version="1.0" encoding="UTF-16"?>'
         '<!DOCTYPE worksheet [<!ENTITY internal "hidden">]><worksheet>&internal;</worksheet>'
     ).encode("utf-16"))
-    with pytest.raises(AppError, match="UTF-8"):
+    with pytest.raises(AppError) as caught:
         inspect_package(changed)
+    assert caught.value.code == "UNSUPPORTED_XLSX_FEATURE"
 
 
 def test_source_and_fractional_scale_are_not_silently_rewritten():
@@ -90,8 +91,9 @@ def test_source_and_fractional_scale_are_not_silently_rewritten():
     assert caught.value.code == "SOURCE_CHANGED"
     content, plan = case()
     plan["commonScale"] = 0.987
-    with pytest.raises(AppError, match="fractional"):
+    with pytest.raises(AppError) as caught:
         page_copy(content, plan, plan["pages"][0])
+    assert caught.value.code == "UNSUPPORTED_XLSX_FEATURE"
 
 
 def test_measurement_rejects_field_shift_missing_edges_and_page_size():
