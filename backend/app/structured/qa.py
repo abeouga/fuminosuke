@@ -394,21 +394,58 @@ class QuestionEngine:
     async def _document(self, job_id: str, revision: int | None = None) -> dict[str, Any]:
         """The projected document, read once per confirmed revision (and again after
         CACHE_SECONDS, for template-level changes such as joined fields)."""
-        cached = self._documents_cache.get(job_id)
         now = time.monotonic()
+        cached = self._cached(job_id, revision, now)
+        if cached is not None:
+            return cached
+        document = await asyncio.to_thread(self.service.get, job_id)
+        self._keep(job_id, revision, document, now)
+        return document
+
+    def _cached(self, job_id: str, revision: int | None, now: float) -> dict[str, Any] | None:
+        cached = self._documents_cache.get(job_id)
         if cached is not None and cached[0] == revision and now - cached[1] < CACHE_SECONDS:
             return cached[2]
-        document = await asyncio.to_thread(self.service.get, job_id)
+        return None
+
+    def _keep(
+        self, job_id: str, revision: int | None, document: dict[str, Any], now: float
+    ) -> None:
         if revision is None:
             revision = document.get("confirmedRevision")
         self._documents_cache[job_id] = (revision, now, document)
         if len(self._documents_cache) > CACHE_DOCUMENTS:
             oldest = min(self._documents_cache, key=lambda k: self._documents_cache[k][1])
             del self._documents_cache[oldest]
-        return document
 
-    async def _load(self, summary: dict[str, Any]) -> dict[str, Any]:
-        return await self._document(summary["jobId"], summary.get("confirmedRevision"))
+    async def _load_many(
+        self, summaries: list[dict[str, Any]]
+    ) -> list[dict[str, Any] | AppError]:
+        """The listed documents in order, each as ``_document`` reads it or with the error
+        reading it raised (reopened since it was listed); those not kept are read together."""
+        now = time.monotonic()
+        found: dict[str, dict[str, Any] | AppError | None] = {
+            s["jobId"]: self._cached(s["jobId"], s.get("confirmedRevision"), now)
+            for s in summaries
+        }
+        missing = [job_id for job_id, document in found.items() if document is None]
+        if missing:
+            read = await asyncio.to_thread(self.service.get_many, missing)
+            revisions = {s["jobId"]: s.get("confirmedRevision") for s in summaries}
+            for job_id, document in read.items():
+                if not isinstance(document, AppError):
+                    self._keep(job_id, revisions[job_id], document, now)
+                found[job_id] = document
+        return [read_one for s in summaries if (read_one := found[s["jobId"]]) is not None]
+
+    async def _load_all(self, summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """``_load_many`` where a document that cannot be read refuses the question."""
+        documents: list[dict[str, Any]] = []
+        for document in await self._load_many(summaries):
+            if isinstance(document, AppError):
+                raise document
+            documents.append(document)
+        return documents
 
     # ---- entry -------------------------------------------------------------------------
 
@@ -544,9 +581,7 @@ class QuestionEngine:
             if not group:
                 resolved.notes = notes + resolved.notes
                 return self._result(resolved, calls, [], text, forced, scope)
-            loaded = [await self._load(s) for s in group[:DOC_CHOICES]] if kind == "open" else [
-                await self._load(s) for s in group
-            ]
+            loaded = await self._load_all(group[:DOC_CHOICES] if kind == "open" else group)
             if kind == "open" and len(group) > 1:
                 kind_name = _md(group[0].get("templateName") or "（名称なし）")
                 message = f"「{kind_name}」の書類は{len(group)}件あります。どれを開きますか。"
@@ -771,10 +806,9 @@ class QuestionEngine:
             groups.setdefault(summary["templateId"], []).append(summary)
         template_choices = []
         vocabulary: dict[str, set[str]] = {}
-        for template_id, group in groups.items():
-            try:
-                sample = await self._load(group[0])
-            except AppError:
+        samples = await self._load_many([group[0] for group in groups.values()])
+        for (template_id, group), sample in zip(groups.items(), samples, strict=True):
+            if isinstance(sample, AppError):
                 continue
             words = {_fold(_core(f["label"])) for f in sample["fields"]}
             words |= {_fold(f.get("section") or "") for f in sample["fields"]}
@@ -1126,12 +1160,11 @@ class QuestionEngine:
                 f"書類が多いので、新しい{MAX_DOCUMENTS}件から探しました"
                 f"（全部で{len(candidates)}件）。"
             )
-        documents: list[dict[str, Any]] = []
-        for summary in candidates[:MAX_DOCUMENTS]:
-            try:
-                documents.append(await self._load(summary))
-            except AppError:
-                continue  # Reopened between listing and reading.
+        documents = [
+            document
+            for document in await self._load_many(candidates[:MAX_DOCUMENTS])
+            if not isinstance(document, AppError)  # Reopened between listing and reading.
+        ]
         if not documents:
             return Outcome("unanswerable", "確定した書類がまだないので、お答えできません。")
         if len(documents) == 1:
@@ -1193,10 +1226,8 @@ class QuestionEngine:
         for summary in summaries:
             known.update(_fold(n) for n in self._names(summary))
             known.add(_fold(summary.get("templateName") or ""))
-        for summary in summaries[:MAX_DOCUMENTS]:
-            try:
-                document = await self._load(summary)
-            except AppError:
+        for document in await self._load_many(summaries[:MAX_DOCUMENTS]):
+            if isinstance(document, AppError):
                 continue
             fields = {_fold(_core(t.label)) for t in self._targets(document)}
             fields |= {_fold(_core(t.table)) for t in self._targets(document) if t.table}

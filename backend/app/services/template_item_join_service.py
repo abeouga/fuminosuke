@@ -12,7 +12,7 @@ between them (「町」「丁目」「番」…), so most forms need only 「ま
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from itertools import pairwise
 from typing import Any, Protocol
 
@@ -82,6 +82,24 @@ def item_joins(session: Session, template_id: object) -> list[dict[str, Any]]:
     ):
         return []
     return _joins(session, template_id)
+
+
+def item_joins_of(
+    session: Session, template_ids: Iterable[object]
+) -> dict[str, list[dict[str, Any]]]:
+    """``item_joins`` of several template series, read in one query."""
+    wanted = sorted({t for t in template_ids if isinstance(t, str)})
+    joins: dict[str, list[dict[str, Any]]] = {t: [] for t in wanted}
+    if not wanted or not inspect(session.connection()).has_table(TemplateItemJoin.__tablename__):
+        return joins
+    rows = session.scalars(
+        select(TemplateItemJoin)
+        .where(TemplateItemJoin.template_id.in_(wanted))
+        .order_by(TemplateItemJoin.template_id, TemplateItemJoin.position)
+    )
+    for row in rows:
+        joins[row.template_id].append(_join(row))
+    return joins
 
 
 class JoinChooser(Protocol):
@@ -456,13 +474,14 @@ def _joins(session: Session, template_id: str) -> list[dict[str, Any]]:
         .where(TemplateItemJoin.template_id == template_id)
         .order_by(TemplateItemJoin.position)
     )
-    return [
-        {
-            "id": row.id, "name": row.name, "kind": row.kind, "separator": row.separator,
-            "members": list(row.members_json),
-        }
-        for row in rows
-    ]
+    return [_join(row) for row in rows]
+
+
+def _join(row: TemplateItemJoin) -> dict[str, Any]:
+    return {
+        "id": row.id, "name": row.name, "kind": row.kind, "separator": row.separator,
+        "members": list(row.members_json),
+    }
 
 
 def _validate(items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:

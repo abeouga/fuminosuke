@@ -13,6 +13,7 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
+from app.core.errors import AppError
 from app.editing.errors import reject
 from app.structured.aggregation import compute, extremes, read_numbers
 from app.structured.contracts import AggregationRequest, DocumentFilter, DocumentSearch
@@ -65,7 +66,7 @@ class StructuredQueryService:
         """The matching confirmed documents (newest first, as the list), read in full; and
         whether more matched before the field conditions than DOCUMENT_LIMIT."""
         summaries, truncated = self._summaries(request)
-        documents = [self._documents.get(s["jobId"]) for s in summaries]
+        documents = self._read(summaries)
         if request.field_equals:
             documents = [d for d in documents if self._holds(d, request)]
         return documents, truncated
@@ -74,11 +75,12 @@ class StructuredQueryService:
         """The matching confirmed documents as the list's summaries (newest first). A document
         is read in full only when a field condition needs its values."""
         summaries, truncated = self._summaries(request)
+        documents = self._read(summaries) if request.field_equals else []
         items: list[dict[str, Any]] = []
-        for summary in summaries:
+        for index, summary in enumerate(summaries):
             matched: list[str] = []
             if request.field_equals:
-                found = self._matches(self._documents.get(summary["jobId"]), request)
+                found = self._matches(documents[index], request)
                 if found is None:
                     continue
                 matched = found
@@ -88,6 +90,18 @@ class StructuredQueryService:
             "total": len(items),
             "truncated": truncated,
         }
+
+    def _read(self, summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The listed documents in full, read together; the first that cannot be read (reopened
+        since it was listed) refuses the request, as reading them one by one did."""
+        found = self._documents.get_many(s["jobId"] for s in summaries)
+        documents: list[dict[str, Any]] = []
+        for summary in summaries:
+            document = found[summary["jobId"]]
+            if isinstance(document, AppError):
+                raise document
+            documents.append(document)
+        return documents
 
     def _summaries(self, request: DocumentFilter) -> tuple[list[dict[str, Any]], bool]:
         """The list's summaries narrowed by template, name, ids and confirmed date; at most
