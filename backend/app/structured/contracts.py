@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -173,6 +173,20 @@ class StructuredDocument(DocumentSummary):
 class DocumentList(Contract):
     contract_version: Literal["structured.v1"] = CONTRACT_VERSION
     items: list[DocumentSummary]
+
+
+class DocumentBatch(Contract):
+    """Several documents by id, read together: at most as many as search and aggregations
+    read (DOCUMENT_LIMIT), so their evidence needs one call."""
+
+    job_ids: list[Annotated[str, Field(max_length=100)]] = Field(min_length=1, max_length=200)
+
+
+class DocumentBatchResult(Contract):
+    contract_version: Literal["structured.v1"] = CONTRACT_VERSION
+    # In the asked order, each as GET /documents/{id} returns it. The ids it would refuse (not
+    # found, not confirmed, template in the trash) are left out.
+    items: list[StructuredDocument]
 
 
 class StructuredStatus(Contract):

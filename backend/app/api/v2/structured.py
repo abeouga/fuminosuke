@@ -20,6 +20,8 @@ from app.structured.contracts import (
     AggregationResult,
     ChatEvent,
     ConversationSave,
+    DocumentBatch,
+    DocumentBatchResult,
     DocumentList,
     DocumentSearch,
     DocumentSearchResult,
@@ -108,6 +110,19 @@ async def list_documents(
 )
 async def get_document(request: Request, job_id: str) -> dict[str, Any]:
     return await asyncio.to_thread(runtime(request).service.get, job_id)
+
+
+@router.post(
+    "/documents/batch",
+    dependencies=[Depends(enabled)],
+    response_model=DocumentBatchResult,
+    response_model_by_alias=True,
+)
+async def read_documents(request: Request, body: DocumentBatch) -> dict[str, Any]:
+    """Several documents in one call, each as GET /documents/{id} returns it; the ones it
+    would refuse are left out."""
+    found = await asyncio.to_thread(runtime(request).service.get_many, body.job_ids)
+    return {"items": [d for d in found.values() if not isinstance(d, AppError)]}
 
 
 @router.get(
