@@ -1,0 +1,821 @@
+{
+  "list": {
+    "status": 200,
+    "body": {
+      "contractVersion": "structured.v1",
+      "items": [
+        {
+          "jobId": "<day>",
+          "kind": "single",
+          "templateId": "<daily>",
+          "templateVersionId": "<version of daily>",
+          "templateName": "日報",
+          "documentName": "みっか",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 3,
+          "identity": [],
+          "seriesId": "<day>",
+          "seriesVersion": 1,
+          "thumbnailUrl": "/api/v1/jobs/<day>/artifacts/alignedSource/thumbnail"
+        },
+        {
+          "jobId": "<second>",
+          "kind": "single",
+          "templateId": "<ledger>",
+          "templateVersionId": "<ledger_version>",
+          "templateName": "台帳",
+          "documentName": "ふたば",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 3,
+          "identity": [],
+          "seriesId": "<second>",
+          "seriesVersion": 1,
+          "thumbnailUrl": "/api/v1/jobs/<second>/artifacts/alignedSource/thumbnail"
+        },
+        {
+          "jobId": "<update>",
+          "kind": "single",
+          "templateId": "<ledger>",
+          "templateVersionId": "<ledger_version>",
+          "templateName": "台帳",
+          "documentName": "はじめ",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 3,
+          "identity": [],
+          "seriesId": "<first>",
+          "seriesVersion": 2,
+          "thumbnailUrl": "/api/v1/jobs/<update>/artifacts/alignedSource/thumbnail"
+        }
+      ]
+    }
+  },
+  "list by template": {
+    "status": 200,
+    "body": {
+      "contractVersion": "structured.v1",
+      "items": [
+        {
+          "jobId": "<second>",
+          "kind": "single",
+          "templateId": "<ledger>",
+          "templateVersionId": "<ledger_version>",
+          "templateName": "台帳",
+          "documentName": "ふたば",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 3,
+          "identity": [],
+          "seriesId": "<second>",
+          "seriesVersion": 1,
+          "thumbnailUrl": "/api/v1/jobs/<second>/artifacts/alignedSource/thumbnail"
+        },
+        {
+          "jobId": "<update>",
+          "kind": "single",
+          "templateId": "<ledger>",
+          "templateVersionId": "<ledger_version>",
+          "templateName": "台帳",
+          "documentName": "はじめ",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 3,
+          "identity": [],
+          "seriesId": "<first>",
+          "seriesVersion": 2,
+          "thumbnailUrl": "/api/v1/jobs/<update>/artifacts/alignedSource/thumbnail"
+        }
+      ]
+    }
+  },
+  "list by name": {
+    "status": 200,
+    "body": {
+      "contractVersion": "structured.v1",
+      "items": [
+        {
+          "jobId": "<second>",
+          "kind": "single",
+          "templateId": "<ledger>",
+          "templateVersionId": "<ledger_version>",
+          "templateName": "台帳",
+          "documentName": "ふたば",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 3,
+          "identity": [],
+          "seriesId": "<second>",
+          "seriesVersion": 1,
+          "thumbnailUrl": "/api/v1/jobs/<second>/artifacts/alignedSource/thumbnail"
+        }
+      ]
+    }
+  },
+  "list of one": {
+    "status": 200,
+    "body": {
+      "contractVersion": "structured.v1",
+      "items": [
+        {
+          "jobId": "<day>",
+          "kind": "single",
+          "templateId": "<daily>",
+          "templateVersionId": "<version of daily>",
+          "templateName": "日報",
+          "documentName": "みっか",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 3,
+          "identity": [],
+          "seriesId": "<day>",
+          "seriesVersion": 1,
+          "thumbnailUrl": "/api/v1/jobs/<day>/artifacts/alignedSource/thumbnail"
+        }
+      ]
+    }
+  },
+  "document": {
+    "status": 200,
+    "body": {
+      "jobId": "<update>",
+      "kind": "single",
+      "templateId": "<ledger>",
+      "templateVersionId": "<ledger_version>",
+      "templateName": "台帳",
+      "documentName": "はじめ",
+      "confirmedAt": "0000-00-00T00:00:00.000000",
+      "confirmedRevision": 3,
+      "identity": [],
+      "seriesId": "<first>",
+      "seriesVersion": 2,
+      "thumbnailUrl": "/api/v1/jobs/<update>/artifacts/alignedSource/thumbnail",
+      "schemaVersion": "structured-document.v1",
+      "pages": [
+        {
+          "pageId": null,
+          "pageNumber": 1,
+          "imageUrl": "/api/v1/jobs/<update>/artifacts/alignedSource"
+        }
+      ],
+      "fields": [
+        {
+          "fieldId": "amount",
+          "logicalFieldId": "<id>",
+          "key": "amount",
+          "targetPath": "fields.amount",
+          "label": "金額",
+          "section": "基本項目",
+          "pageId": null,
+          "tableId": null,
+          "rowNumber": null,
+          "columnId": null,
+          "raw": "1,500",
+          "normalized": "1,500",
+          "value": "1,500",
+          "status": "readable",
+          "reviewReason": null,
+          "cropUrl": "/api/v1/jobs/<update>/artifacts/fieldCrop.amount.alignedColor",
+          "box": {
+            "x": 120.0,
+            "y": 20.0,
+            "width": 240.0,
+            "height": 80.0
+          },
+          "choice": false,
+          "choiceLabels": null
+        },
+        {
+          "fieldId": "note",
+          "logicalFieldId": "<id>",
+          "key": "note",
+          "targetPath": "fields.note",
+          "label": "備考",
+          "section": "基本項目",
+          "pageId": null,
+          "tableId": null,
+          "rowNumber": null,
+          "columnId": null,
+          "raw": "はじめ",
+          "normalized": "はじめ",
+          "value": "はじめ",
+          "status": "readable",
+          "reviewReason": null,
+          "cropUrl": "/api/v1/jobs/<update>/artifacts/fieldCrop.note.alignedColor",
+          "box": {
+            "x": 120.0,
+            "y": 120.0,
+            "width": 240.0,
+            "height": 80.0
+          },
+          "choice": false,
+          "choiceLabels": null
+        }
+      ],
+      "tables": [],
+      "extraFields": [],
+      "joinedFields": [],
+      "headings": [],
+      "blocks": [
+        {
+          "kind": "independent",
+          "id": null,
+          "fieldIds": [
+            "amount",
+            "note"
+          ],
+          "paths": [
+            "fields.amount",
+            "fields.note"
+          ],
+          "attachedId": null,
+          "attachedFieldIds": [],
+          "itemGroups": []
+        }
+      ]
+    }
+  },
+  "search": {
+    "status": 200,
+    "body": {
+      "contractVersion": "structured.v1",
+      "items": [
+        {
+          "jobId": "<second>",
+          "kind": "single",
+          "templateId": "<ledger>",
+          "templateVersionId": "<ledger_version>",
+          "templateName": "台帳",
+          "documentName": "ふたば",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 3,
+          "identity": [],
+          "seriesId": "<second>",
+          "seriesVersion": 1,
+          "thumbnailUrl": "/api/v1/jobs/<second>/artifacts/alignedSource/thumbnail",
+          "matchedFieldIds": [
+            "amount"
+          ]
+        },
+        {
+          "jobId": "<update>",
+          "kind": "single",
+          "templateId": "<ledger>",
+          "templateVersionId": "<ledger_version>",
+          "templateName": "台帳",
+          "documentName": "はじめ",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 3,
+          "identity": [],
+          "seriesId": "<first>",
+          "seriesVersion": 2,
+          "thumbnailUrl": "/api/v1/jobs/<update>/artifacts/alignedSource/thumbnail",
+          "matchedFieldIds": [
+            "amount"
+          ]
+        }
+      ],
+      "total": 2,
+      "truncated": false
+    }
+  },
+  "aggregation": {
+    "status": 200,
+    "body": {
+      "contractVersion": "structured.v1",
+      "operation": "sum",
+      "field": {
+        "label": "金額",
+        "section": null,
+        "tableTitle": null
+      },
+      "result": "3000",
+      "countUsed": 2,
+      "blank": 0,
+      "used": [
+        {
+          "jobId": "<second>",
+          "documentName": "ふたば",
+          "fieldId": "amount",
+          "label": "金額",
+          "section": "基本項目",
+          "tableTitle": null,
+          "rowNumber": null,
+          "pageId": null,
+          "value": "1,500",
+          "number": "1500",
+          "note": null
+        },
+        {
+          "jobId": "<update>",
+          "documentName": "はじめ",
+          "fieldId": "amount",
+          "label": "金額",
+          "section": "基本項目",
+          "tableTitle": null,
+          "rowNumber": null,
+          "pageId": null,
+          "value": "1,500",
+          "number": "1500",
+          "note": null
+        }
+      ],
+      "excluded": [],
+      "at": [],
+      "documents": 2,
+      "truncated": false
+    }
+  },
+  "chat": {
+    "status": 200,
+    "body": {
+      "contractVersion": "structured.v1",
+      "state": "answered",
+      "answer": "金額は、みっかが**「300」**、ふたばが**「1,500」**、はじめが**「1,500」**になっています。",
+      "table": {
+        "columns": [
+          "書類",
+          "金額"
+        ],
+        "rows": [
+          [
+            "みっか",
+            "300"
+          ],
+          [
+            "ふたば",
+            "1,500"
+          ],
+          [
+            "はじめ",
+            "1,500"
+          ]
+        ],
+        "sources": [
+          {
+            "jobId": "<day>",
+            "fieldId": "amount"
+          },
+          {
+            "jobId": "<second>",
+            "fieldId": "amount"
+          },
+          {
+            "jobId": "<update>",
+            "fieldId": "amount"
+          }
+        ]
+      },
+      "steps": [],
+      "evidence": [
+        {
+          "jobId": "<day>",
+          "documentName": "みっか",
+          "fieldId": "amount",
+          "targetPath": "fields.amount",
+          "label": "みっか・金額",
+          "raw": "300",
+          "value": "300",
+          "status": "readable",
+          "interpretedAs": null,
+          "cropUrl": "/api/v1/jobs/<day>/artifacts/fieldCrop.amount.alignedColor"
+        },
+        {
+          "jobId": "<second>",
+          "documentName": "ふたば",
+          "fieldId": "amount",
+          "targetPath": "fields.amount",
+          "label": "ふたば・金額",
+          "raw": "1,500",
+          "value": "1,500",
+          "status": "readable",
+          "interpretedAs": null,
+          "cropUrl": "/api/v1/jobs/<second>/artifacts/fieldCrop.amount.alignedColor"
+        },
+        {
+          "jobId": "<update>",
+          "documentName": "はじめ",
+          "fieldId": "amount",
+          "targetPath": "fields.amount",
+          "label": "はじめ・金額",
+          "raw": "1,500",
+          "value": "1,500",
+          "status": "readable",
+          "interpretedAs": null,
+          "cropUrl": "/api/v1/jobs/<update>/artifacts/fieldCrop.amount.alignedColor"
+        }
+      ],
+      "caveats": [],
+      "notes": [
+        "AIにつながっていないので、分からないところは選んでもらえますか。"
+      ],
+      "question": {
+        "questionId": "q_<id>",
+        "kind": "operation",
+        "message": "求め方が違ったら選び直してください",
+        "choices": [
+          {
+            "value": "elapsed",
+            "label": "今日までの経過（年・月）",
+            "detail": null,
+            "thumbnailUrl": null
+          },
+          {
+            "value": "date",
+            "label": "日付として読む",
+            "detail": null,
+            "thumbnailUrl": null
+          },
+          {
+            "value": "days",
+            "label": "今日までの日数",
+            "detail": null,
+            "thumbnailUrl": null
+          },
+          {
+            "value": "sum",
+            "label": "合計",
+            "detail": null,
+            "thumbnailUrl": null
+          },
+          {
+            "value": "avg",
+            "label": "平均",
+            "detail": null,
+            "thumbnailUrl": null
+          },
+          {
+            "value": "count",
+            "label": "件数",
+            "detail": null,
+            "thumbnailUrl": null
+          },
+          {
+            "value": "max",
+            "label": "最大",
+            "detail": null,
+            "thumbnailUrl": null
+          },
+          {
+            "value": "min",
+            "label": "最小",
+            "detail": null,
+            "thumbnailUrl": null
+          }
+        ],
+        "optional": true
+      },
+      "modelCalls": 0,
+      "documents": [
+        {
+          "jobId": "<day>",
+          "documentName": "みっか"
+        },
+        {
+          "jobId": "<second>",
+          "documentName": "ふたば"
+        },
+        {
+          "jobId": "<update>",
+          "documentName": "はじめ"
+        }
+      ],
+      "general": false,
+      "open": null
+    }
+  },
+  "mcp search_documents": {
+    "documents": [
+      {
+        "document_id": "<second>",
+        "document_name": "ふたば",
+        "template_id": "<ledger>",
+        "template_name": "台帳",
+        "version": 1,
+        "confirmed_at": "0000-00-00T00:00:00+09:00",
+        "identity": [],
+        "matched": [
+          {
+            "kind": "document",
+            "source_id": "<second>",
+            "label": "台帳「ふたば」の金額",
+            "location": {
+              "template_id": "<ledger>",
+              "template_name": "台帳",
+              "document_name": "ふたば",
+              "field_id": "amount",
+              "field_label": "金額",
+              "section": "基本項目",
+              "table_id": null,
+              "table_title": null,
+              "row_number": null,
+              "column_id": null,
+              "page_id": null,
+              "box": {
+                "x": 120.0,
+                "y": 20.0,
+                "width": 240.0,
+                "height": 80.0
+              },
+              "crop_url": "http://localhost/api/v1/jobs/<second>/artifacts/fieldCrop.amount.alignedColor",
+              "image_url": "http://localhost/api/v1/jobs/<second>/artifacts/alignedSource"
+            },
+            "value": "1,500",
+            "embed_url": null,
+            "stored_value": null,
+            "status": "readable"
+          }
+        ]
+      },
+      {
+        "document_id": "<update>",
+        "document_name": "はじめ",
+        "template_id": "<ledger>",
+        "template_name": "台帳",
+        "version": 2,
+        "confirmed_at": "0000-00-00T00:00:00+09:00",
+        "identity": [],
+        "matched": [
+          {
+            "kind": "document",
+            "source_id": "<update>",
+            "label": "台帳「はじめ」の金額",
+            "location": {
+              "template_id": "<ledger>",
+              "template_name": "台帳",
+              "document_name": "はじめ",
+              "field_id": "amount",
+              "field_label": "金額",
+              "section": "基本項目",
+              "table_id": null,
+              "table_title": null,
+              "row_number": null,
+              "column_id": null,
+              "page_id": null,
+              "box": {
+                "x": 120.0,
+                "y": 20.0,
+                "width": 240.0,
+                "height": 80.0
+              },
+              "crop_url": "http://localhost/api/v1/jobs/<update>/artifacts/fieldCrop.amount.alignedColor",
+              "image_url": "http://localhost/api/v1/jobs/<update>/artifacts/alignedSource"
+            },
+            "value": "1,500",
+            "embed_url": null,
+            "stored_value": null,
+            "status": "readable"
+          }
+        ]
+      }
+    ],
+    "total": 2,
+    "truncated": false,
+    "summary": "条件に合う確定済みの書類は2件です。"
+  },
+  "mcp aggregate": {
+    "operation": "sum",
+    "field": "金額",
+    "template": {
+      "template_id": "<ledger>",
+      "name": "台帳"
+    },
+    "result": "3000",
+    "count_used": 2,
+    "blank": 0,
+    "documents": 2,
+    "used": [
+      {
+        "kind": "document",
+        "source_id": "<second>",
+        "label": "台帳「ふたば」の金額",
+        "location": {
+          "template_id": "<ledger>",
+          "template_name": "台帳",
+          "document_name": "ふたば",
+          "field_id": "amount",
+          "field_label": "金額",
+          "section": "基本項目",
+          "table_id": null,
+          "table_title": null,
+          "row_number": null,
+          "column_id": null,
+          "page_id": null,
+          "box": {
+            "x": 120.0,
+            "y": 20.0,
+            "width": 240.0,
+            "height": 80.0
+          },
+          "crop_url": "http://localhost/api/v1/jobs/<second>/artifacts/fieldCrop.amount.alignedColor",
+          "image_url": "http://localhost/api/v1/jobs/<second>/artifacts/alignedSource"
+        },
+        "value": "1,500",
+        "embed_url": null,
+        "stored_value": null,
+        "status": "readable",
+        "number": "1500",
+        "note": null
+      },
+      {
+        "kind": "document",
+        "source_id": "<update>",
+        "label": "台帳「はじめ」の金額",
+        "location": {
+          "template_id": "<ledger>",
+          "template_name": "台帳",
+          "document_name": "はじめ",
+          "field_id": "amount",
+          "field_label": "金額",
+          "section": "基本項目",
+          "table_id": null,
+          "table_title": null,
+          "row_number": null,
+          "column_id": null,
+          "page_id": null,
+          "box": {
+            "x": 120.0,
+            "y": 20.0,
+            "width": 240.0,
+            "height": 80.0
+          },
+          "crop_url": "http://localhost/api/v1/jobs/<update>/artifacts/fieldCrop.amount.alignedColor",
+          "image_url": "http://localhost/api/v1/jobs/<update>/artifacts/alignedSource"
+        },
+        "value": "1,500",
+        "embed_url": null,
+        "stored_value": null,
+        "status": "readable",
+        "number": "1500",
+        "note": null
+      }
+    ],
+    "excluded": [],
+    "at": [],
+    "truncated": false,
+    "summary": "台帳の確定済みの書類2件の金額の合計は 3,000 です（2件）。"
+  },
+  "update candidates": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "jobId": "<second>",
+          "documentName": "ふたば",
+          "templateName": "台帳",
+          "templateVersionId": "<ledger_version>",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 3,
+          "seriesVersion": 1,
+          "identity": [],
+          "selectable": true,
+          "reason": null
+        },
+        {
+          "jobId": "<update>",
+          "documentName": "はじめ",
+          "templateName": "台帳",
+          "templateVersionId": "<ledger_version>",
+          "confirmedAt": "0000-00-00T00:00:00.000000",
+          "confirmedRevision": 3,
+          "seriesVersion": 2,
+          "identity": [],
+          "selectable": true,
+          "reason": null
+        }
+      ]
+    }
+  },
+  "trash": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "templateId": "<trashed>",
+          "name": "旧台帳",
+          "trashedAt": "0000-00-00T00:00:00.000000Z",
+          "documents": 1,
+          "sourceJobId": "<preparation of trashed>"
+        }
+      ]
+    }
+  },
+  "document by state": {
+    "first": {
+      "status": 200,
+      "body": {
+        "jobId": "<first>",
+        "kind": "single",
+        "templateId": "<ledger>",
+        "templateVersionId": "<ledger_version>",
+        "templateName": "台帳",
+        "documentName": "はじめ",
+        "confirmedAt": "0000-00-00T00:00:00.000000",
+        "confirmedRevision": 3,
+        "identity": [],
+        "seriesId": "<first>",
+        "seriesVersion": 1,
+        "thumbnailUrl": "/api/v1/jobs/<first>/artifacts/alignedSource/thumbnail",
+        "schemaVersion": "structured-document.v1",
+        "pages": [
+          {
+            "pageId": null,
+            "pageNumber": 1,
+            "imageUrl": "/api/v1/jobs/<first>/artifacts/alignedSource"
+          }
+        ],
+        "fields": [
+          {
+            "fieldId": "amount",
+            "logicalFieldId": "<id>",
+            "key": "amount",
+            "targetPath": "fields.amount",
+            "label": "金額",
+            "section": "基本項目",
+            "pageId": null,
+            "tableId": null,
+            "rowNumber": null,
+            "columnId": null,
+            "raw": "1,000",
+            "normalized": "1,000",
+            "value": "1,000",
+            "status": "readable",
+            "reviewReason": null,
+            "cropUrl": "/api/v1/jobs/<first>/artifacts/fieldCrop.amount.alignedColor",
+            "box": {
+              "x": 120.0,
+              "y": 20.0,
+              "width": 240.0,
+              "height": 80.0
+            },
+            "choice": false,
+            "choiceLabels": null
+          },
+          {
+            "fieldId": "note",
+            "logicalFieldId": "<id>",
+            "key": "note",
+            "targetPath": "fields.note",
+            "label": "備考",
+            "section": "基本項目",
+            "pageId": null,
+            "tableId": null,
+            "rowNumber": null,
+            "columnId": null,
+            "raw": "はじめ",
+            "normalized": "はじめ",
+            "value": "はじめ",
+            "status": "readable",
+            "reviewReason": null,
+            "cropUrl": "/api/v1/jobs/<first>/artifacts/fieldCrop.note.alignedColor",
+            "box": {
+              "x": 120.0,
+              "y": 120.0,
+              "width": 240.0,
+              "height": 80.0
+            },
+            "choice": false,
+            "choiceLabels": null
+          }
+        ],
+        "tables": [],
+        "extraFields": [],
+        "joinedFields": [],
+        "headings": [],
+        "blocks": [
+          {
+            "kind": "independent",
+            "id": null,
+            "fieldIds": [
+              "amount",
+              "note"
+            ],
+            "paths": [
+              "fields.amount",
+              "fields.note"
+            ],
+            "attachedId": null,
+            "attachedFieldIds": [],
+            "itemGroups": []
+          }
+        ]
+      }
+    },
+    "open": {
+      "status": 409,
+      "body": {
+        "code": "STRUCTURED_NOT_CONFIRMED",
+        "message": "確定済みの結果だけ取得できます。",
+        "retryable": false,
+        "fieldErrors": [],
+        "candidateHandles": [],
+        "currentRevision": null
+      }
+    },
+    "thrown": {
+      "status": 404,
+      "body": {
+        "code": "STRUCTURED_DOCUMENT_NOT_FOUND",
+        "message": "指定された読み取り結果が見つかりません。",
+        "retryable": false,
+        "fieldErrors": [],
+        "candidateHandles": [],
+        "currentRevision": null
+      }
+    }
+  }
+}
