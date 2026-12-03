@@ -61,6 +61,8 @@ def search(client: FuminosukeClient, body: dict[str, Any], limit: int) -> Docume
         found = client.search({**body, "limit": limit})
     except Refused as error:
         raise _refusal(error, "書類") from error
+    # 根拠（一致した欄）を作る書類を、1回でまとめて読んでおく。
+    client.preload(item["jobId"] for item in found["items"] if item.get("matchedFieldIds"))
     documents = [
         DocumentSummary(
             document_id=item["jobId"],
@@ -158,6 +160,12 @@ def aggregate(
         answer = client.aggregate({**body, "field": field, "operation": operation})
     except Refused as error:
         raise _refusal(error, "欄", wanted=_field_name(field)) from error
+    # 根拠に並べる値が載っている書類を、1回でまとめて読んでおく。
+    client.preload(
+        item["jobId"]
+        for items in (answer["used"], answer["excluded"], answer["at"])
+        for item in items[:MAX_ITEMS]
+    )
 
     def values(items: list[dict[str, Any]]) -> list[AggregatedValue]:
         return [_value(client, item) for item in items[:MAX_ITEMS]]
