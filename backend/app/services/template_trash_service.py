@@ -12,7 +12,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -61,6 +61,33 @@ def _documents(session: Session, template_id: str) -> list[ProcessingJob]:
     if moved_in:
         jobs.extend(session.scalars(select(ProcessingJob).where(ProcessingJob.id.in_(moved_in))))
     return sorted(jobs, key=lambda job: job.created_at, reverse=True)
+
+
+def _document_counts(session: Session, template_ids: list[str]) -> dict[str, int]:
+    """How many documents ``_documents`` lists for each template, counted in the database."""
+    if not template_ids:
+        return {}
+    own = session.execute(
+        select(TemplateVersion.template_id, func.count())
+        .select_from(ProcessingJob)
+        .join(TemplateVersion, TemplateVersion.id == ProcessingJob.template_version_id)
+        .where(
+            ProcessingJob.job_type == JobType.EXTRACT_DOCUMENT.value,
+            TemplateVersion.template_id.in_(template_ids),
+            ProcessingJob.id.not_in(select(DocumentTemplateMove.job_id)),
+        )
+        .group_by(TemplateVersion.template_id)
+    )
+    moved_in = session.execute(
+        select(DocumentTemplateMove.template_id, func.count())
+        .join(ProcessingJob, ProcessingJob.id == DocumentTemplateMove.job_id)
+        .where(DocumentTemplateMove.template_id.in_(template_ids))
+        .group_by(DocumentTemplateMove.template_id)
+    )
+    counts: dict[str, int] = {}
+    for template_id, count in [*own, *moved_in]:
+        counts[template_id] = counts.get(template_id, 0) + count
+    return counts
 
 
 class TemplateTrashService:
@@ -115,16 +142,25 @@ class TemplateTrashService:
     def list(self) -> list[dict[str, Any]]:
         with self._database.session() as session:
             entries = {entry.template_id: entry for entry in session.scalars(select(TemplateTrash))}
+            templates = [
+                template for template in session.scalars(
+                    select(Template).where(Template.archived_at.is_not(None))
+                    .order_by(Template.archived_at.desc())
+                )
+                if template.id not in entries or entries[template.id].purged_at is None
+            ]
+            template_ids = [template.id for template in templates]
+            versions_of: dict[str, list[TemplateVersion]] = {}
+            for version in session.scalars(
+                select(TemplateVersion).where(TemplateVersion.template_id.in_(template_ids))
+                .order_by(TemplateVersion.version_number.desc())
+            ):
+                versions_of.setdefault(version.template_id, []).append(version)
+            counts = _document_counts(session, template_ids)
             items: list[dict[str, Any]] = []
-            templates = session.scalars(
-                select(Template).where(Template.archived_at.is_not(None))
-                .order_by(Template.archived_at.desc())
-            )
             for template in templates:
                 entry = entries.get(template.id)
-                if entry is not None and entry.purged_at is not None:
-                    continue
-                versions = TemplateRepository(session).list_versions(template.id)
+                versions = versions_of.get(template.id, [])
                 shown = next(
                     (v for v in versions if entry is not None and v.id == entry.active_version_id),
                     max(versions, key=lambda v: v.version_number, default=None),
@@ -135,7 +171,7 @@ class TemplateTrashService:
                     "trashedAt": _utc(
                         entry.trashed_at if entry is not None else template.archived_at
                     ),
-                    "documents": len(_documents(session, template.id)),
+                    "documents": counts.get(template.id, 0),
                     "sourceJobId": shown.source_job_id if shown is not None else None,
                 })
         return items
