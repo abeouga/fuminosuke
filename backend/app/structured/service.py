@@ -9,17 +9,19 @@ from __future__ import annotations
 
 import builtins
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import Any
 from urllib.parse import quote
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.db.models import (
+    ConfirmedResult,
     DocumentSeriesLink,
     DocumentTemplateMove,
+    OcrResult,
     PagedConfirmation,
     PagedReview,
     ProcessingJob,
@@ -32,11 +34,10 @@ from app.domain.field_targets import field_key
 from app.domain.ocr_models import OcrDocument
 from app.editing.errors import reject
 from app.layout_analysis.models import LayoutDefinition
-from app.repositories.ocr_result_repository import OcrResultRepository
 from app.services.document_series import DocumentSeries
 from app.services.paged_document_snapshot import load_document_snapshot
-from app.services.review_block_order import version_layout, with_blocks
-from app.services.template_item_join_service import item_joins, joined_text
+from app.services.review_block_order import with_blocks
+from app.services.template_item_join_service import item_joins_of, joined_text
 from app.services.template_trash_service import document_owners
 from app.structured.contracts import SCHEMA_VERSION
 from app.structured.projection import project_values
@@ -97,31 +98,114 @@ def field_crop_url(job_id: str, field_id: str | None, page_id: str | None) -> st
     return f"/api/v1/jobs/{quote(job_id, safe='')}/artifacts/{quote(name, safe='')}"
 
 
+class _Rows:
+    """The result rows of several jobs, read with one query per table instead of per job."""
+
+    def __init__(self, session: Session, jobs: Iterable[ProcessingJob]) -> None:
+        jobs = list(jobs)
+        single = [j for j in jobs if "jobPages" not in j.config_snapshot_json]
+        paged = [j.id for j in jobs if "jobPages" in j.config_snapshot_json]
+        single_ids = [j.id for j in single]
+        version_ids = {j.template_version_id for j in single if j.template_version_id}
+        self.stored: dict[str, OcrResult] = {}
+        self.confirmed: dict[str, ConfirmedResult] = {}
+        self.versions: dict[str, TemplateVersion] = {}
+        self.paged: dict[str, tuple[PagedReview, PagedConfirmation | None]] = {}
+        if single_ids:
+            self.stored = {
+                row.job_id: row
+                for row in session.scalars(
+                    select(OcrResult).where(OcrResult.job_id.in_(single_ids))
+                )
+            }
+            self.confirmed = {
+                row.job_id: row
+                for row in session.scalars(
+                    select(ConfirmedResult).where(ConfirmedResult.job_id.in_(single_ids))
+                )
+            }
+        if version_ids:
+            self.versions = {
+                row.id: row
+                for row in session.scalars(
+                    select(TemplateVersion).where(TemplateVersion.id.in_(version_ids))
+                )
+            }
+        if paged:
+            # The confirmation of the review's current revision, if there is one.
+            rows = session.execute(
+                select(PagedReview, PagedConfirmation)
+                .outerjoin(
+                    PagedConfirmation,
+                    and_(
+                        PagedConfirmation.job_id == PagedReview.job_id,
+                        PagedConfirmation.revision == PagedReview.revision,
+                    ),
+                )
+                .where(PagedReview.job_id.in_(paged))
+            )
+            self.paged = {review.job_id: (review, confirmed) for review, confirmed in rows}
+
+
+def _not_found() -> AppError:
+    return reject("STRUCTURED_DOCUMENT_NOT_FOUND", "指定された読み取り結果が見つかりません。", 404)
+
+
 class StructuredDocumentService:
     def __init__(self, database: Database) -> None:
         self._database = database
 
     def get(self, job_id: str) -> dict[str, Any]:
-        with self._database.session() as session:
-            job = session.get(ProcessingJob, job_id)
-            if job is None or job.job_type != JobType.EXTRACT_DOCUMENT.value:
-                raise reject(
-                    "STRUCTURED_DOCUMENT_NOT_FOUND", "指定された読み取り結果が見つかりません。", 404
-                )
-            _, versions = DocumentSeries(session).view()
-            document = self._with_owner(
-                self._with_series(self._project(job), versions), document_owners(session)
-            )
-            if document is None:  # Its template is in the trash.
-                raise reject(
-                    "STRUCTURED_DOCUMENT_NOT_FOUND", "指定された読み取り結果が見つかりません。", 404
-                )
-            document["joinedFields"] = joined_fields(
-                document["fields"], item_joins(session, document["templateId"])
-            )
-        for reading in document["fields"]:
-            reading["cropUrl"] = field_crop_url(job_id, reading["fieldId"], reading["pageId"])
+        document = self.get_many([job_id])[job_id]
+        if isinstance(document, AppError):
+            raise document
         return document
+
+    def get_many(self, job_ids: Iterable[str]) -> dict[str, dict[str, Any] | AppError]:
+        """Several documents read together, in the given order: each as ``get`` returns it, or
+        the error ``get`` raises for it. What every document shares (series, moves, templates,
+        joined items) is read once, and each table of results once for all of them."""
+        wanted = builtins.list(dict.fromkeys(job_ids))
+        if not wanted:
+            return {}
+        found: dict[str, dict[str, Any] | AppError] = {}
+        with self._database.session() as session:
+            jobs = {
+                job.id: job
+                for job in session.scalars(
+                    select(ProcessingJob).where(
+                        ProcessingJob.id.in_(wanted),
+                        ProcessingJob.job_type == JobType.EXTRACT_DOCUMENT.value,
+                    )
+                )
+            }
+            _, versions = DocumentSeries(session).view()
+            owners = document_owners(session)
+            rows = _Rows(session, jobs.values())
+            for job_id in wanted:
+                if job_id not in jobs:
+                    found[job_id] = _not_found()
+                    continue
+                try:
+                    document = self._with_owner(
+                        self._with_series(self._project(jobs[job_id], rows), versions), owners
+                    )
+                except AppError as error:
+                    found[job_id] = error
+                    continue
+                # None: its template is in the trash.
+                found[job_id] = _not_found() if document is None else document
+            documents = [d for d in found.values() if not isinstance(d, AppError)]
+            joins = item_joins_of(session, {d["templateId"] for d in documents})
+        for document in documents:
+            document["joinedFields"] = joined_fields(
+                document["fields"], joins.get(document["templateId"], [])
+            )
+            for reading in document["fields"]:
+                reading["cropUrl"] = field_crop_url(
+                    document["jobId"], reading["fieldId"], reading["pageId"]
+                )
+        return found
 
     def list_stamp(self) -> tuple[Any, ...]:
         """A cheap value that changes whenever ``list`` would: the confirmed jobs (and when
@@ -193,10 +277,9 @@ class StructuredDocumentService:
                 seen.add(key)
                 names.append({"label": label, "kind": kind, "tableTitle": table_title})
 
-        for summary in self.list(limit=documents, template_id=template_id):
-            try:
-                document = self.get(summary["jobId"])
-            except AppError:
+        summaries = self.list(limit=documents, template_id=template_id)
+        for document in self.get_many(s["jobId"] for s in summaries).values():
+            if isinstance(document, AppError):
                 continue  # Reopened between listing and reading.
             for reading in document["fields"]:
                 if reading["tableId"] is None:
@@ -249,21 +332,23 @@ class StructuredDocumentService:
         series_id, version = versions.get(document["jobId"], (document["jobId"], 1))
         return {**document, "seriesId": series_id, "seriesVersion": version}
 
-    def _project(self, job: ProcessingJob) -> dict[str, Any]:
+    def _project(self, job: ProcessingJob, rows: _Rows | None = None) -> dict[str, Any]:
+        """The confirmed document; ``rows`` are its result rows when read with others."""
+        if rows is None:
+            session = Session.object_session(job)
+            assert session is not None
+            rows = _Rows(session, [job])
         if "jobPages" in job.config_snapshot_json:
-            return self._paged(job)
-        return self._single(job)
+            return self._paged(job, rows)
+        return self._single(job, rows)
 
     @staticmethod
     def _not_confirmed() -> AppError:
         return reject("STRUCTURED_NOT_CONFIRMED", "確定済みの結果だけ取得できます。", 409)
 
-    def _single(self, job: ProcessingJob) -> dict[str, Any]:
-        session = Session.object_session(job)
-        assert session is not None
-        repository = OcrResultRepository(session)
-        stored = repository.get_by_job(job.id)
-        confirmed = repository.get_confirmed(job.id)
+    def _single(self, job: ProcessingJob, rows: _Rows) -> dict[str, Any]:
+        stored = rows.stored.get(job.id)
+        confirmed = rows.confirmed.get(job.id)
         if (
             job.status != JobStatus.CONFIRMED.value
             or stored is None
@@ -279,11 +364,11 @@ class StructuredDocumentService:
         document = OcrDocument.model_validate(confirmed.confirmed_json).model_dump(
             mode="json", by_alias=True
         )
+        version = rows.versions.get(job.template_version_id or "")
+        layout = version.layout_json if version is not None else None
         # Blocks from the top of the form, for the shelf (display only).
         structure = with_blocks(
-            snapshot.get("reviewStructure"),
-            snapshot.get("fieldMappings"),
-            version_layout(session, job.template_version_id),
+            snapshot.get("reviewStructure"), snapshot.get("fieldMappings"), layout
         )
         body = project_values(
             document,
@@ -305,11 +390,6 @@ class StructuredDocumentService:
             reading["choiceLabels"] = _choice_labels(mappings.get(reading["fieldId"], {}))
         body["blocks"] = structure.get("blocks") if isinstance(structure, dict) else None
         image = page_image_url(job.id, None)
-        version = (
-            session.get(TemplateVersion, job.template_version_id)
-            if job.template_version_id
-            else None
-        )
         return {
             "schemaVersion": SCHEMA_VERSION,
             "jobId": job.id,
@@ -322,20 +402,14 @@ class StructuredDocumentService:
             "confirmedRevision": confirmed.ocr_result_revision,
             "thumbnailUrl": f"{image}/thumbnail",
             "pages": [{"pageId": None, "pageNumber": 1, "imageUrl": image}],
-            "headings": heading_cells(
-                version.layout_json if version is not None else None,
-                snapshot.get("reviewStructure"),
-            ),
+            "headings": heading_cells(layout, snapshot.get("reviewStructure")),
             **body,
         }
 
-    def _paged(self, job: ProcessingJob) -> dict[str, Any]:
-        session = Session.object_session(job)
-        assert session is not None
-        stored = session.get(PagedReview, job.id)
+    def _paged(self, job: ProcessingJob, rows: _Rows) -> dict[str, Any]:
+        stored, confirmed = rows.paged.get(job.id, (None, None))
         if job.status != JobStatus.CONFIRMED.value or stored is None:
             raise self._not_confirmed()
-        confirmed = session.get(PagedConfirmation, (job.id, stored.revision))
         if (
             confirmed is None
             or confirmed.snapshot_sha256 != stored.snapshot_sha256
