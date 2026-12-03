@@ -24,6 +24,7 @@ from app.services.paged_workbook import ADAPTER as OUTPUT_ADAPTER
 from app.services.print_layout_service import digest
 from app.services.review_block_order import with_blocks
 from app.services.template_mutation import begin_immediate
+from app.structured.listing import refresh_listing
 from app.validation.business_validators import DeterministicValidator
 
 
@@ -409,6 +410,7 @@ class PagedReviewService:
             )
             job.status = "CONFIRMED"
             job.confirmed_at = now
+            refresh_listing(session, job)
             session.commit()
             return self._response(job, pages, stored, session)
 
@@ -424,6 +426,7 @@ class PagedReviewService:
             self._advance_state(session, stored, "REOPEN")
             job.status = "REVIEW_REQUIRED"
             job.confirmed_at = None
+            refresh_listing(session, job)
             session.commit()
             return self._response(job, pages, stored, session)
 
@@ -485,6 +488,7 @@ class PagedReviewService:
             )
             job.status = "CONFIRMED"
             job.confirmed_at = last.confirmed_at
+            refresh_listing(session, job)
             session.commit()
             return self._response(job, pages, stored, session)
 
