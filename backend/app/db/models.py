@@ -541,6 +541,12 @@ class ProcessingJob(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # What the list of confirmed documents narrows by, copied from the confirmed result so the
+    # list can filter and limit in SQL: the document's own template and its document name and
+    # identity values, folded for search. NULL while the job has no confirmed result. Only
+    # app.structured.listing.refresh_listing writes them, in the transaction that changes it.
+    listing_template_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    listing_search_text: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # A job is deleted with app.repositories.job_repository.delete_job_rows, which deletes
     # these and the job's other rows first; the database no longer deletes them by itself.

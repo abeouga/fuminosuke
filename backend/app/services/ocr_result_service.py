@@ -24,6 +24,7 @@ from app.services.review_block_order import version_layout, with_blocks
 from app.services.spreadsheet_template_output_service import SpreadsheetTemplateOutputService
 from app.services.template_item_join_service import item_joins
 from app.storage.local_storage import LocalStorageService
+from app.structured.listing import refresh_listing
 from app.validation.business_validators import DeterministicValidator, ValidationReport
 
 
@@ -219,6 +220,7 @@ class OcrResultService:
             self._advance_lifecycle(session, stored, RevisionSource.REOPEN)
             job.status = JobStatus.REVIEW_REQUIRED.value
             job.confirmed_at = None
+            refresh_listing(session, job)
             session.commit()
             return self._response(session, job, stored)
 
@@ -249,6 +251,7 @@ class OcrResultService:
             confirmed.ocr_result_revision = stored.revision
             job.status = JobStatus.CONFIRMED.value
             job.confirmed_at = confirmed.confirmed_at
+            refresh_listing(session, job)
             session.commit()
             return self._response(session, job, stored)
 
@@ -356,6 +359,7 @@ class OcrResultService:
             ))
             job.status = JobStatus.CONFIRMED.value
             job.confirmed_at = now
+            refresh_listing(session, job)
             session.commit()
             return self._response(session, job, stored)
 

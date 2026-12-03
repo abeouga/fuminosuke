@@ -8,12 +8,12 @@ writes, and no value is normalized, deduplicated or merged across documents.
 from __future__ import annotations
 
 import builtins
-import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 from typing import Any
 from urllib.parse import quote
 
 from sqlalchemy import and_, func, select
+from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -40,6 +40,7 @@ from app.services.review_block_order import with_blocks
 from app.services.template_item_join_service import item_joins_of, joined_text
 from app.services.template_trash_service import document_owners
 from app.structured.contracts import SCHEMA_VERSION
+from app.structured.listing import fold, listed_jobs
 from app.structured.projection import project_values
 
 SUMMARY_KEYS = (
@@ -56,10 +57,6 @@ SUMMARY_KEYS = (
     "seriesVersion",
     "thumbnailUrl",
 )
-
-
-def _fold(value: str) -> str:
-    return unicodedata.normalize("NFKC", value).casefold()
 
 
 def page_image_url(job_id: str, page_id: str | None) -> str:
@@ -99,52 +96,102 @@ def field_crop_url(job_id: str, field_id: str | None, page_id: str | None) -> st
 
 
 class _Rows:
-    """The result rows of several jobs, read with one query per table instead of per job."""
+    """The result rows of several jobs, read with one query per table instead of per job.
 
-    def __init__(self, session: Session, jobs: Iterable[ProcessingJob]) -> None:
-        jobs = list(jobs)
+    Named columns only, so a session and a bare connection (the migration that fills the
+    listing columns) read the same rows.
+    """
+
+    def __init__(self, executor: Session | Connection, jobs: Iterable[Any]) -> None:
+        jobs = builtins.list(jobs)
         single = [j for j in jobs if "jobPages" not in j.config_snapshot_json]
         paged = [j.id for j in jobs if "jobPages" in j.config_snapshot_json]
         single_ids = [j.id for j in single]
         version_ids = {j.template_version_id for j in single if j.template_version_id}
-        self.stored: dict[str, OcrResult] = {}
-        self.confirmed: dict[str, ConfirmedResult] = {}
-        self.versions: dict[str, TemplateVersion] = {}
-        self.paged: dict[str, tuple[PagedReview, PagedConfirmation | None]] = {}
+        self.stored: dict[str, Any] = {}
+        self.confirmed: dict[str, Any] = {}
+        self.versions: dict[str, Any] = {}
+        self.paged: dict[str, tuple[Any, Any | None]] = {}
         if single_ids:
             self.stored = {
                 row.job_id: row
-                for row in session.scalars(
-                    select(OcrResult).where(OcrResult.job_id.in_(single_ids))
+                for row in executor.execute(
+                    select(OcrResult.job_id, OcrResult.revision).where(
+                        OcrResult.job_id.in_(single_ids)
+                    )
                 )
             }
             self.confirmed = {
                 row.job_id: row
-                for row in session.scalars(
-                    select(ConfirmedResult).where(ConfirmedResult.job_id.in_(single_ids))
+                for row in executor.execute(
+                    select(
+                        ConfirmedResult.job_id,
+                        ConfirmedResult.ocr_result_revision,
+                        ConfirmedResult.confirmed_json,
+                        ConfirmedResult.document_name,
+                        ConfirmedResult.confirmed_at,
+                    ).where(ConfirmedResult.job_id.in_(single_ids))
                 )
             }
         if version_ids:
             self.versions = {
                 row.id: row
-                for row in session.scalars(
-                    select(TemplateVersion).where(TemplateVersion.id.in_(version_ids))
+                for row in executor.execute(
+                    select(TemplateVersion.id, TemplateVersion.layout_json).where(
+                        TemplateVersion.id.in_(version_ids)
+                    )
                 )
             }
         if paged:
+            reviews = executor.execute(
+                select(
+                    PagedReview.job_id,
+                    PagedReview.revision,
+                    PagedReview.snapshot_sha256,
+                    PagedReview.current_pages_json,
+                    PagedReview.document_name,
+                ).where(PagedReview.job_id.in_(paged))
+            ).all()
             # The confirmation of the review's current revision, if there is one.
-            rows = session.execute(
-                select(PagedReview, PagedConfirmation)
-                .outerjoin(
-                    PagedConfirmation,
-                    and_(
-                        PagedConfirmation.job_id == PagedReview.job_id,
-                        PagedConfirmation.revision == PagedReview.revision,
-                    ),
+            confirmations = {
+                row.job_id: row
+                for row in executor.execute(
+                    select(
+                        PagedConfirmation.job_id,
+                        PagedConfirmation.revision,
+                        PagedConfirmation.snapshot_sha256,
+                        PagedConfirmation.pages_json,
+                        PagedConfirmation.document_name,
+                        PagedConfirmation.confirmed_at,
+                    )
+                    .join(
+                        PagedReview,
+                        and_(
+                            PagedReview.job_id == PagedConfirmation.job_id,
+                            PagedReview.revision == PagedConfirmation.revision,
+                        ),
+                    )
+                    .where(PagedConfirmation.job_id.in_(paged))
                 )
-                .where(PagedReview.job_id.in_(paged))
-            )
-            self.paged = {review.job_id: (review, confirmed) for review, confirmed in rows}
+            }
+            self.paged = {row.job_id: (row, confirmations.get(row.job_id)) for row in reviews}
+
+
+def project_documents(
+    executor: Session | Connection, jobs: Iterable[Any]
+) -> dict[str, dict[str, Any] | AppError]:
+    """Several jobs projected as ``get`` projects one, their rows read together: each maps to
+    its document, or to the error raised when it is not confirmed by the authoritative check.
+    Template moves, the trash and document series are not applied here."""
+    jobs = builtins.list(jobs)
+    rows = _Rows(executor, jobs)
+    documents: dict[str, dict[str, Any] | AppError] = {}
+    for job in jobs:
+        try:
+            documents[job.id] = StructuredDocumentService._project(job, rows)
+        except AppError as error:
+            documents[job.id] = error
+    return documents
 
 
 def _not_found() -> AppError:
@@ -233,24 +280,20 @@ class StructuredDocumentService:
     ) -> list[dict[str, Any]]:
         if not 1 <= limit <= 1000:
             raise reject("INVALID_ARGUMENT", "取得件数は1〜1000で指定してください。", 422)
-        needle = _fold(query.strip()) if query and query.strip() else None
+        needle = fold(query.strip()) if query and query.strip() else None
         items: list[dict[str, Any]] = []
-        with self._database.session() as session:
-            # Only the newest confirmed version of a document series is listed.
-            superseded, versions = DocumentSeries(session).view()
-            owners = document_owners(session)
-            for job in self._confirmed_jobs(session):
-                if job.id in superseded:
-                    continue
-                try:
-                    projected = self._with_owner(
-                        self._with_series(self._project(job), versions), owners
-                    )
-                except AppError:
-                    continue  # Not confirmed by the authoritative check; never listed.
-                if projected is None:
-                    continue  # Its template is in the trash.
-                document = projected
+        # The listing columns narrow, order and limit the jobs in SQL (moved templates, the
+        # trash and newer versions of a series included); each one is then read and checked
+        # as ``get`` reads it. A rejected one only makes the next batch be read.
+        statement = listed_jobs(template_id=template_id, needle=needle)
+        offset = 0
+        while len(items) < limit:
+            with self._database.session() as session:
+                job_ids = session.scalars(statement.offset(offset).limit(limit)).all()
+            offset += len(job_ids)
+            for document in self.get_many(job_ids).values():
+                if isinstance(document, AppError):
+                    continue  # No longer confirmed, or its template is in the trash.
                 if template_id and document["templateId"] != template_id:
                     continue
                 if needle is not None and not self._matches(document, needle):
@@ -258,6 +301,8 @@ class StructuredDocumentService:
                 items.append({key: document[key] for key in SUMMARY_KEYS})
                 if len(items) >= limit:
                     break
+            if len(job_ids) < limit:
+                break
         return items
 
     def field_names(
@@ -290,26 +335,10 @@ class StructuredDocumentService:
         return names
 
     @staticmethod
-    def _confirmed_jobs(session: Session) -> Iterator[ProcessingJob]:
-        statement = (
-            select(ProcessingJob)
-            .where(
-                ProcessingJob.job_type == JobType.EXTRACT_DOCUMENT.value,
-                ProcessingJob.status == JobStatus.CONFIRMED.value,
-            )
-            .order_by(
-                ProcessingJob.confirmed_at.desc(),
-                ProcessingJob.created_at.desc(),
-                ProcessingJob.id.desc(),
-            )
-        )
-        yield from session.scalars(statement)
-
-    @staticmethod
     def _matches(document: dict[str, Any], needle: str) -> bool:
         haystack = [document.get("documentName")]
         haystack.extend(item.get("value") for item in document["identity"])
-        return any(isinstance(text, str) and needle in _fold(text) for text in haystack)
+        return any(isinstance(text, str) and needle in fold(text) for text in haystack)
 
     @staticmethod
     def _with_owner(
@@ -332,21 +361,23 @@ class StructuredDocumentService:
         series_id, version = versions.get(document["jobId"], (document["jobId"], 1))
         return {**document, "seriesId": series_id, "seriesVersion": version}
 
-    def _project(self, job: ProcessingJob, rows: _Rows | None = None) -> dict[str, Any]:
+    @classmethod
+    def _project(cls, job: Any, rows: _Rows | None = None) -> dict[str, Any]:
         """The confirmed document; ``rows`` are its result rows when read with others."""
         if rows is None:
             session = Session.object_session(job)
             assert session is not None
             rows = _Rows(session, [job])
         if "jobPages" in job.config_snapshot_json:
-            return self._paged(job, rows)
-        return self._single(job, rows)
+            return cls._paged(job, rows)
+        return cls._single(job, rows)
 
     @staticmethod
     def _not_confirmed() -> AppError:
         return reject("STRUCTURED_NOT_CONFIRMED", "確定済みの結果だけ取得できます。", 409)
 
-    def _single(self, job: ProcessingJob, rows: _Rows) -> dict[str, Any]:
+    @classmethod
+    def _single(cls, job: Any, rows: _Rows) -> dict[str, Any]:
         stored = rows.stored.get(job.id)
         confirmed = rows.confirmed.get(job.id)
         if (
@@ -355,7 +386,7 @@ class StructuredDocumentService:
             or confirmed is None
             or confirmed.ocr_result_revision != stored.revision
         ):
-            raise self._not_confirmed()
+            raise cls._not_confirmed()
         snapshot = job.config_snapshot_json
         template_snapshot = snapshot.get("templateSnapshot")
         template_snapshot = template_snapshot if isinstance(template_snapshot, dict) else {}
@@ -406,10 +437,11 @@ class StructuredDocumentService:
             **body,
         }
 
-    def _paged(self, job: ProcessingJob, rows: _Rows) -> dict[str, Any]:
+    @classmethod
+    def _paged(cls, job: Any, rows: _Rows) -> dict[str, Any]:
         stored, confirmed = rows.paged.get(job.id, (None, None))
         if job.status != JobStatus.CONFIRMED.value or stored is None:
-            raise self._not_confirmed()
+            raise cls._not_confirmed()
         if (
             confirmed is None
             or confirmed.snapshot_sha256 != stored.snapshot_sha256
@@ -417,7 +449,7 @@ class StructuredDocumentService:
             or confirmed.document_name != stored.document_name
             or job.confirmed_at is None
         ):
-            raise self._not_confirmed()
+            raise cls._not_confirmed()
         snapshot = load_document_snapshot(job)
         pages = job.config_snapshot_json["jobPages"]["pages"]
         page_by_mapping: dict[str, str] = {}
@@ -428,7 +460,7 @@ class StructuredDocumentService:
             page_id = page["pageId"]
             payload = confirmed.pages_json.get(page_id)
             if not isinstance(payload, dict):
-                raise self._not_confirmed()
+                raise cls._not_confirmed()
             document = OcrDocument.model_validate(payload["result"]).model_dump(
                 mode="json", by_alias=True
             )
