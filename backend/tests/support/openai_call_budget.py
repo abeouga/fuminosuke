@@ -25,7 +25,7 @@ def _settings(*, max_calls: int, max_retries: int) -> OcrSettings:
         timeout_seconds=5,
         max_retries=max_retries,
         prompt_version="test",
-        schema_version="1.0",
+        schema_version="2.0",
     )
 
 

@@ -65,7 +65,8 @@ def test_unsupported_environment_preflight_remains_visible_after_reload(
     assert report["status"] == "UNSUPPORTED"
     assert report["qualified"] is False
     assert report["codes"] == ["UNSUPPORTED_XLSX_FEATURE"]
-    assert "AlternateContent" in report["detail"]
+    # The technical reason goes to the log; the person sees a plain explanation.
+    assert "AlternateContent" not in report["detail"]
     assert "environmentQualification" not in report
 
     assert client.get(url + "/qualification").json() == report

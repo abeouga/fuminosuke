@@ -9,6 +9,7 @@ from app.core.errors import AppError
 from app.db.models import OcrResult, PagedReview, PagedReviewRevision, ProcessingJob
 from app.domain.paged_review import PageCorrection
 from app.services.paged_review_service import PagedReviewService
+from app.services.review_block_order import with_blocks
 from tests.integration.test_job_pages import accept, execution, pages_case  # noqa: F401
 from tests.support.print_layout_api import print_template  # noqa: F401
 
@@ -47,9 +48,13 @@ def edit_payload(revision, mapping_id, value="任意の補正文字"):
 def test_page_correction_preserves_identity_other_page_and_raw(client, reviewed_case):
     service, job, url, before = reviewed_case
     first, second = before["pages"]
-    assert before["reviewStructure"] == job.config_snapshot_json["jobPages"][
-        "documentSnapshot"
-    ]["reviewStructure"]
+    document = job.config_snapshot_json["jobPages"]["documentSnapshot"]
+    # The API adds the review blocks to the accepted structure.
+    assert before["reviewStructure"] == with_blocks(
+        document["reviewStructure"],
+        (document.get("config") or {}).get("fieldMappings"),
+        document.get("layout"),
+    )
     mapping = second["fields"][0]
     payload = edit_payload(before["revision"], mapping["mappingId"])
     with service.database.session() as session:
@@ -162,18 +167,28 @@ def test_untrusted_readings_never_become_initial_review(client, reviewed_case):
     service, job, _, before = reviewed_case
     original = client.get(f"/api/v1/ocr-jobs/{job.id}/page-results").json()["pages"]
     with service.database.session() as session:
+        for revision in session.scalars(
+            select(PagedReviewRevision).where(PagedReviewRevision.job_id == job.id)
+        ):
+            session.delete(revision)
+        session.flush()
         session.delete(session.get(PagedReview, job.id))
         session.commit()
     for kind in ("region", "crop", "foreign_value"):
         results = copy.deepcopy(original)
-        reading = results[0]["extraction"]["result"]["document"]["cattleName"]
+        fields = results[0]["extraction"]["result"]["fields"]
+        reading = fields["cattleName"]
         if kind == "region":
             reading["sourceRegionId"] = "wrong-region"
         elif kind == "crop":
             reading["boundingBox"]["x"] += 1
         else:
-            reading = results[0]["extraction"]["result"]["document"]["owner"]
-            reading.update(raw="other page value", normalized="other page value", status="readable")
+            # A readable value for a field that belongs to the other page.
+            other = results[1]["extraction"]["result"]["fields"]["unifiedEarTag"]
+            fields["unifiedEarTag"] = {
+                **copy.deepcopy(other),
+                "raw": "other page value", "normalized": "other page value", "status": "readable",
+            }
         with pytest.raises(AppError) as error:
             PagedReviewService(service.database).initialize(job.id, results)
         assert error.value.code == "PAGE_RESULT_CHANGED"
