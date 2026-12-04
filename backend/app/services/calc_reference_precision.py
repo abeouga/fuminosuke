@@ -75,7 +75,7 @@ def compare_coordinates(plan: dict[str, Any], page: dict[str, Any],
     source = [f for f in page["fields"] if f.get("bindings") != []]
     expected = {f["cellId"]: f for f in source}
     observed = {f["cellId"]: f for f in observation["fields"]}
-    if (not expected or len(expected) != len(source)
+    if (len(expected) != len(source)
             or len(observed) != len(observation["fields"]) or set(observed) != set(expected)):
         raise ValueError("Coordinate precision field inventory changed")
     codes: set[str] = set()
