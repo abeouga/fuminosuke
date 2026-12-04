@@ -1,6 +1,11 @@
 <div align="center">
+<h1><ins>文之助</ins></h1>
+
+
+
   
-**結果が変わりやすいAIによるOCRを、システム側のルールで固定することで<br>OCRの精度・信頼性を高めつつ、その結果をAIが扱えるようにするシステムです。**
+<ins>**結果が変わりやすいAIによるOCRを、システム側のルールで固定することで<br>OCRの精度・信頼性を高めつつ、その結果をAIが扱えるようにするシステムです。**</ins>
+<img width="848" height="186" alt="image" src="https://github.com/user-attachments/assets/cb330038-abed-4377-9db6-f05b579a7fc7" />
 
 </div>
 
