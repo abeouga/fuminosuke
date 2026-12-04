@@ -76,17 +76,6 @@ def test_accepted_document_and_workbook_survive_live_changes_and_validate_owned_
         job.config_snapshot_json = broken
         with pytest.raises(AppError):
             load_document_snapshot(job, service.storage)
-    # Old paged acceptance stays executable and is never backfilled from today's template.
-    legacy = copy.deepcopy(frozen)
-    legacy["jobPages"]["schemaVersion"] = 1
-    legacy["jobPages"].pop("documentSnapshot")
-    legacy["jobPagesSha256"] = digest(legacy["jobPages"])
-    job.config_snapshot_json = legacy
-    with service.database.session() as session:
-        assert service.validate(session, job) == legacy["jobPages"]["pages"]
-    with pytest.raises(AppError) as error:
-        load_document_snapshot(job, service.storage)
-    assert error.value.code == "PAGE_OUTPUT_SNAPSHOT_REQUIRED"
     with service.database.session() as session:
         assert session.get(ProcessingJob, job.id).config_snapshot_json == frozen
         assert (

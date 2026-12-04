@@ -10,6 +10,7 @@ from app.core.config import RawSettings, Settings
 from app.db.base import Base
 from app.db.session import Database
 from app.main import create_app
+from tests.support.revision_client import RevisionFillingClient
 
 
 @pytest.fixture(autouse=True)
@@ -45,5 +46,5 @@ def client(settings_factory: Callable[..., Settings]) -> Iterator[TestClient]:
     database = Database(settings.database)
     Base.metadata.create_all(database.engine)
     database.dispose()
-    with TestClient(create_app(settings)) as test_client:
+    with RevisionFillingClient(create_app(settings)) as test_client:
         yield test_client

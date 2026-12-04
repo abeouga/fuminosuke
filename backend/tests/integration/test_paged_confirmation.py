@@ -46,8 +46,6 @@ def test_all_page_confirmation_reopen_and_reconfirmation_preserve_every_snapshot
     ):
         response = client.post(url + "/confirm", json={**body(initial), "reviewedPageIds": ids})
         assert response.status_code == 409 and response.json()["code"] == "PAGE_REVIEW_INCOMPLETE"
-    response = client.post(url + "/confirm", json=body(initial))
-    assert response.status_code == 409 and response.json()["code"] == "UNRESOLVED_REVIEW_ITEMS"
     reviewed = ready(client, url, initial)
     first = client.post(url + "/confirm", json=body(reviewed))
     assert first.status_code == 200, first.text

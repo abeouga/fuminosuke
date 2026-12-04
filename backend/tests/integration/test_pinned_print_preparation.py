@@ -10,18 +10,13 @@ from app.services import print_preparation_service as preparation
 from tests.bootstrap_python_fixture import bootstrap_python_evidence
 from tests.integration import test_wsl_frozen_runtime as runtime_tests
 from tests.support import print_preparation as existing
+from tests.support.print_preparation import FONTS, RUNTIME, RUNTIME_ID, WORKER
 
 prepared_fixture = existing.prepared_fixture
 print_template = existing.print_template
 saved_template = existing.saved_template
 installed_runtime = runtime_tests.installed_runtime
 
-RUNTIME_ID = "a" * 64
-RUNTIME = {"policy": "wsl-squashfs-runtime-v1", "sha256": RUNTIME_ID,
-           "mountsReadOnly": True, "filesystem": "squashfs", "kernel": "fixture-kernel"}
-FONTS = {"policy": "wsl-font-directory-v1", "fileCount": 2, "totalBytes": 10,
-         "sha256": "b" * 64}
-WORKER = {"policy": "wsl-worker-source-v1", "sha256": "c" * 64}
 
 
 @pytest.mark.parametrize("change", [None, "runtime", "kernel", "font_set", "missing_import",
@@ -97,7 +92,9 @@ def test_preparation_pins_both_calls_and_rejects_changed_environment(
         original_job = copy.deepcopy(db.get(ProcessingJob, job).config_snapshot_json)
         artifacts = list(db.scalars(select(JobArtifact.id)))
     response = client.post(url + "/prepare", params={"base_revision": state["revision"]})
-    assert [name for name, _ in calls] == ["geometry", "reference"]
+    # The Calc grid check needs the import runtime, so its absence stops before rendering.
+    expected_calls = ["geometry"] if change == "missing_import" else ["geometry", "reference"]
+    assert [name for name, _ in calls] == expected_calls
     assert all(options["runtime_id"] == RUNTIME_ID for _, options in calls)
     if change is not None:
         assert response.status_code == 409, response.text

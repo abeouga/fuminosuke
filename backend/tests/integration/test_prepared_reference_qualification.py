@@ -47,8 +47,16 @@ def reference_fixture(client, prepared_fixture, monkeypatch):
     return version, job, url, ready, calls
 
 
+@pytest.fixture
+def without_wsl_measurements(monkeypatch):
+    # Preparation now pins a runtime, so qualification would start real WSL replay,
+    # glyph and field measurements. These tests check page measurement only.
+    for name in ("run_reference_replay", "run_prepared_glyphs", "run_prepared_geometry"):
+        monkeypatch.setattr(qualification, name, lambda *a, **k: None)
+
+
 def test_qualification_uses_all_owned_prepared_pages_without_windows_or_plan_mutation(
-    client, reference_fixture,
+    client, reference_fixture, without_wsl_measurements,
 ):
     version, job, url, ready, calls = reference_fixture
     with client.app.state.database.session() as db:
@@ -169,7 +177,7 @@ def test_rehashed_report_must_still_match_the_owned_artifact_graph(
 
 @pytest.mark.parametrize("change", ["config", "pdf"])
 def test_changes_during_measurement_do_not_publish_stale_evidence(
-    client, reference_fixture, monkeypatch, change,
+    client, reference_fixture, without_wsl_measurements, monkeypatch, change,
 ):
     version, _, url, ready, _ = reference_fixture
     original_measure = qualification.measure_page

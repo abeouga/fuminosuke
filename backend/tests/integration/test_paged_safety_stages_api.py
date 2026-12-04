@@ -8,10 +8,11 @@ prepared_fixture = reference_tests.prepared_fixture
 print_template = reference_tests.print_template
 saved_template = reference_tests.saved_template
 reference_fixture = reference_tests.reference_fixture
+without_wsl_measurements = reference_tests.without_wsl_measurements
 
 
 def test_wsl_api_separates_stages_but_does_not_admit_unqualified_template(
-    client, reference_fixture,
+    client, reference_fixture, without_wsl_measurements,
 ):
     version, _, url, ready, _ = reference_fixture
     response = client.post(url + "/qualification", params={"base_revision": ready["revision"]})
@@ -33,7 +34,7 @@ def test_wsl_api_separates_stages_but_does_not_admit_unqualified_template(
 
 
 def test_saved_stage_and_deferred_crop_flags_are_recomputed_not_trusted(
-    client, reference_fixture,
+    client, reference_fixture, without_wsl_measurements,
 ):
     version, _, url, ready, _ = reference_fixture
     response = client.post(url + "/qualification", params={"base_revision": ready["revision"]})

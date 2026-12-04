@@ -237,15 +237,15 @@ def test_all_pages_use_existing_pipeline_and_result_boundary(client, pages_case,
                     assert reference.getpixel(point) == (34, 34, 34)
     assert (
         client.get(f"/api/v1/ocr-jobs/{job.id}/result").json()["code"]
-        == "MULTI_PAGE_REVIEW_NOT_AVAILABLE"
+        == "MULTI_PAGE_REVIEW_REQUIRED"
     )
     assert (
         client.get(f"/api/v1/ocr-jobs/{job.id}/export").json()["code"]
-        == "MULTI_PAGE_OUTPUT_NOT_AVAILABLE"
+        == "MULTI_PAGE_REVIEW_REQUIRED"
     )
     assert (
         client.post(f"/api/v1/ocr-jobs/{job.id}/confirm", json={"baseRevision": 1}).json()["code"]
-        == "MULTI_PAGE_REVIEW_NOT_AVAILABLE"
+        == "MULTI_PAGE_REVIEW_REQUIRED"
     )
 
 
