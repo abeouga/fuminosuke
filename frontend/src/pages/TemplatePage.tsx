@@ -44,6 +44,7 @@ import { templatePreviewKey, useTemplatePreviews } from "../hooks/useTemplatePre
 import type { Artifact, DocumentIdentity, DocumentNameRule, FieldMappingsResponse, Job, LayoutDefinition, Template, TemplateVersion } from "../types";
 import { isEditingDraft, suggestedCopyName } from "../templateEditing";
 import { ImageSpinner, Spinner } from "../components/Spinner";
+import { useSingleOpenMenu } from "../hooks/useSingleOpenMenu";
 
 const MODES = [
   { id: "SINGLE_IMAGE_EXPERIMENTAL", number: "01", title: "記入済みの一枚から", copy: "記入済み帳票1枚を補正し、枠と読み取り欄を画面で設定します。", count: "記入済み・1枚" },
@@ -841,6 +842,7 @@ function TemplateReview({
     document.addEventListener("keydown", close);
     return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
   }, [mappingWarningsExpanded]);
+  useSingleOpenMenu("mapping-warnings", mappingWarningsExpanded, () => setMappingWarningsExpanded(false));
   const [mappingWarningFocusRequest, setMappingWarningFocusRequest] = useState(0);
   const [mappingWarningNotices, setMappingWarningNotices] = useState<Record<string, string>>({});
   const [layoutCellFocusRequest, setLayoutCellFocusRequest] = useState<LayoutEditorFocusRequest | null>(null);
