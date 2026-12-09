@@ -34,6 +34,7 @@ import {
   type LayoutEditorNotice,
   type LayoutWorkflowStep,
 } from "../components/LayoutEditor";
+import { StepInfoTip } from "../components/StepInfoTip";
 import { TemplateFieldSettingsEditor } from "../components/TemplateFieldSettingsEditor";
 import { TemplateCheckPanel, isUnsetEditorNotice, isUnsetMappingWarning, remainingText, type CheckEntry } from "../components/TemplateCheckPanel";
 import { TemplateDeleteDialog, TemplateTrashPanel } from "../components/TemplateTrash";
@@ -56,14 +57,13 @@ const MODES = [
 
 const LAYOUT_WIZARD_STEPS: Array<{
   id: LayoutWorkflowStep;
-  title: string;
   shortTitle: string;
   description: string;
 }> = [
-  { id: "classify", shortTitle: "欄の種類", title: "検出された枠の種類を確認する", description: "枠ごとに種類を選びます。" },
-  { id: "meaning", shortTitle: "読み取る内容", title: "各欄で読み取る内容を決める", description: "記入欄に何を書くか決めます。" },
-  { id: "records", shortTitle: "繰り返し部分", title: "繰り返し部分をまとめる", description: "表のくり返し部分をまとめます。" },
-  { id: "identity", shortTitle: "確認する欄", title: "読み取り後に確認する欄を決める", description: "書類が合っているか見る欄を選びます。" },
+  { id: "classify", shortTitle: "欄の種類", description: "枠ごとに種類を選びます。" },
+  { id: "meaning", shortTitle: "読み取る内容", description: "記入欄に何を書くか決めます。" },
+  { id: "records", shortTitle: "繰り返し部分", description: "表のくり返し部分をまとめます。" },
+  { id: "identity", shortTitle: "確認する欄", description: "書類が合っているか見る欄を選びます。" },
 ];
 
 type TemplateWorkspace = "create" | "manage";
@@ -881,7 +881,7 @@ function TemplateReview({
     if (!analysisEnabled || !layoutConfig) return;
     return analysisStore.reconnect();
   }, [analysisEnabled, Boolean(layoutConfig), analysisStore]);
-  const mappingSectionHeadingRef = useRef<HTMLHeadingElement>(null);
+  const stepButtonRefs = useRef<Partial<Record<LayoutWorkflowStep, HTMLButtonElement | null>>>({});
   const decisionLockRef = useRef(false);
   useEffect(() => {
     let cancelled = false;
@@ -1001,7 +1001,6 @@ function TemplateReview({
   const layoutWorkflowIndex = LAYOUT_WIZARD_STEPS.findIndex(
     (step) => step.id === layoutWorkflowStep,
   );
-  const activeLayoutStep = LAYOUT_WIZARD_STEPS[layoutWorkflowIndex] ?? LAYOUT_WIZARD_STEPS[0];
   // Leaving is refused on the spot, like any action that cannot be done now; a failed save
   // behind it is already listed in the 確認事項 menu.
   const saveEditorBeforeLeaving = async (): Promise<boolean> => {
@@ -1029,7 +1028,10 @@ function TemplateReview({
     if (navigationBusy || navigationLockRef.current || !notice.step) return;
     moveLayoutWorkflow(notice.step);
     const [cellId, ...others] = notice.cellIds ?? [];
-    if (!cellId || notice.step !== "meaning" || layoutEditorDisabled || operationBusy) return;
+    if (!cellId || notice.step !== "meaning" || layoutEditorDisabled || operationBusy) {
+      setMappingWarningFocusRequest((request) => request + 1);
+      return;
+    }
     if (printSaved) {
       const pages = printState?.saved?.pages;
       const page = pages ? savedPrintPageForCell(pages, cellId) : null;
@@ -1130,13 +1132,14 @@ function TemplateReview({
   }, []);
   useEffect(() => {
     if (mappingWarningFocusRequest === 0) return;
-    const heading = mappingSectionHeadingRef.current;
-    heading?.focus({ preventScroll: true });
-    heading?.scrollIntoView?.({
+    // Moving from the 確認事項 list lands on the button of the step it opened.
+    const stepButton = stepButtonRefs.current[layoutWorkflowStep];
+    stepButton?.focus({ preventScroll: true });
+    stepButton?.scrollIntoView?.({
       behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       block: "center",
     });
-  }, [mappingWarningFocusRequest]);
+  }, [mappingWarningFocusRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeAfterEditorSave = () => {
     if (
       (maskDirty || identityDirty || documentNameDirty)
@@ -1381,24 +1384,22 @@ function TemplateReview({
       />}
       {mappingConfig && layoutConfig && after && (
         <section className="form-card mapping-section">
-          <div className="section-title">
-            <div>
-              <h2 ref={mappingSectionHeadingRef} tabIndex={-1}>{activeLayoutStep.title}<InfoTip text={activeLayoutStep.description} /></h2>
-            </div>
-          </div>
           <nav className="layout-wizard-steps" aria-label="テンプレート設定の工程">
             {LAYOUT_WIZARD_STEPS.map((step, index) => (
-              <button
-                type="button"
-                key={step.id}
-                className={step.id === layoutWorkflowStep ? "current" : ""}
-                aria-current={step.id === layoutWorkflowStep ? "step" : undefined}
-                disabled={navigationBusy}
-                onClick={() => moveLayoutWorkflow(step.id)}
-              >
-                <span>{index + 1}</span>
-                <strong>{step.shortTitle}</strong>
-              </button>
+              <div key={step.id} className={`layout-wizard-step${step.id === layoutWorkflowStep ? " current" : ""}`}>
+                <button
+                  type="button"
+                  ref={(element) => { stepButtonRefs.current[step.id] = element; }}
+                  className={step.id === layoutWorkflowStep ? "current" : ""}
+                  aria-current={step.id === layoutWorkflowStep ? "step" : undefined}
+                  disabled={navigationBusy}
+                  onClick={() => moveLayoutWorkflow(step.id)}
+                >
+                  <span>{index + 1}</span>
+                  <strong>{step.shortTitle}</strong>
+                </button>
+                <StepInfoTip label={step.shortTitle} text={step.description} />
+              </div>
             ))}
           </nav>
           <div className="assistant-editor-workspace">
