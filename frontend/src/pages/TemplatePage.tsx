@@ -8,11 +8,8 @@ import { TemplateAnalysisStore } from "../editing/templateAnalysisStore";
 import { TemplateAnalysisStatus } from "../editing/TemplateAnalysisStatus";
 import { FiArrowLeft, FiArrowRight, FiCheck, FiCopy, FiFileText, FiImage, FiGrid, FiPrinter, FiRotateCcw, FiTrash2 } from "react-icons/fi";
 import { ApiError, api, createIdempotencyKey } from "../api";
-import { AssistantPanel } from "../assistant/AssistantPanel";
 import { EditingControls } from "../editing/EditingControls";
-import { CATEGORY_LABEL, type AssistantOperation, type AssistantSnapshot } from "../assistant/contracts";
 import type { LayoutAssistantSelection } from "../assistant/templateSelection";
-import { useInteractionContext } from "../assistant/useInteractionContext";
 import { ComparisonViewer } from "../components/ComparisonViewer";
 import { DocumentBoundaryEditor } from "../components/DocumentBoundaryEditor";
 import { FilePicker } from "../components/FilePicker";
@@ -850,9 +847,6 @@ function TemplateReview({
   const [layoutMeaningState, setLayoutMeaningState] = useState<LayoutEditorMeaningState | null>(null);
   const [editorNotices, setEditorNotices] = useState<LayoutEditorNotice[]>([]);
   const [assistantSelection, setAssistantSelection] = useState<LayoutAssistantSelection | null>(null);
-  const [assistantApplying, setAssistantApplying] = useState(false);
-  const [recoveryDiscardEpoch, setRecoveryDiscardEpoch] = useState(0);
-  const [assistantSaveError, setAssistantSaveError] = useState<string | null>(null);
   const layoutCellFocusRequestIdRef = useRef(0);
   const layoutCellFocusContextRef = useRef<{ requestId: number; warningKey: string } | null>(null);
   const layoutEditorRef = useRef<LayoutEditorHandle>(null);
@@ -909,7 +903,7 @@ function TemplateReview({
     return () => { cancelled = true; };
   }, [jobId, loadAttempt, version.id, reportError]);
   const navigationRisk = (
-    assistantApplying || printDirty || printBusy ||
+    printDirty || printBusy ||
     editorDirty
     || editorBusy
     || editorSaving
@@ -994,10 +988,10 @@ function TemplateReview({
     && !documentNameDirty
     && mappingFresh;
   const navigationBusy = navigationPending || editorBusy || maskBusy || printBusy
-    || assistantApplying || decisionBusy !== null;
-  const operationBusy = navigationBusy || editorSaving || assistantApplying;
+    || decisionBusy !== null;
+  const operationBusy = navigationBusy || editorSaving;
   const layoutEditorDisabled = maskDirty || maskBusy || printDirty || printBusy
-    || assistantApplying || (printSaved && !currentPrintPage);
+    || (printSaved && !currentPrintPage);
   const layoutWorkflowIndex = LAYOUT_WIZARD_STEPS.findIndex(
     (step) => step.id === layoutWorkflowStep,
   );
@@ -1273,43 +1267,6 @@ function TemplateReview({
       endDecision();
     }
   };
-  const assistantInteraction = useInteractionContext(
-    JSON.stringify([version.id, currentPrintPage?.page, layoutWorkflowStep, assistantSelection?.selectionEpoch]),
-    JSON.stringify([assistantSelection?.localEditEpoch, identityFields, documentNameRule, maskDirty, printDirty, activatedVersion?.status, mappingFresh]),
-  );
-  const assistantCell = assistantSelection?.cell;
-  const assistantChoice = assistantSelection?.choice;
-  const assistantMapping = assistantCell ? mappingConfig?.mappings.find(mapping => mapping.mappingId === `layout_${assistantCell.id}`) : null;
-  const assistantOperations: AssistantOperation[] = assistantChoice ? ["template.rename_choice"] : assistantCell ? [
-    ...(["input", "label", "parent_label"].includes(assistantCell.role) ? ["template.rename_cell" as const] : []),
-    ...(!assistantSelection?.categoryChangeBlocked && ["input", "label", "parent_label", "ignored"].includes(assistantCell.role) ? ["template.change_category" as const] : []),
-  ] : [];
-  const assistantSnapshot: AssistantSnapshot = {
-    context: { ...assistantInteraction, resourceKind: "template", versionId: version.id, resourceRevision: authoringRevision,
-      snapshotKey: JSON.stringify([assistantSelection?.snapshotKey, printState?.revision, version.status, activatedVersion?.status]),
-      pageId: assistantSelection?.pageId ?? null, cellIds: assistantSelection?.selectedIds ?? [],
-      markSetId: assistantChoice?.markSetId ?? null, choiceId: assistantChoice?.choiceId ?? null },
-    target: assistantCell ? { label: assistantChoice ? `${assistantCell.text || "選択欄"} · ${assistantChoice.label}` : assistantMapping?.label || assistantCell.text || `欄 ${assistantCell.id}`,
-      currentValue: assistantChoice?.label ?? (["label", "parent_label"].includes(assistantCell.role) ? assistantCell.text : assistantCell.fieldLabel ?? assistantMapping?.label ?? null),
-      category: CATEGORY_LABEL[assistantCell.role as keyof typeof CATEGORY_LABEL] ?? assistantCell.role,
-      ...(assistantChoice ? { choiceValue: assistantChoice.value, choiceTracksLabel: assistantChoice.tracksLabel } : {}),
-      ...(assistantSelection?.image ? { image: assistantSelection.image } : {}) } : null,
-    operations: assistantOperations,
-    dirty: editorDirty || identityDirty || documentNameDirty,
-    recoveryDirty: editorDirty || identityDirty || documentNameDirty || maskDirty || printDirty || Boolean(assistantSelection?.draftReviewRequired),
-    recoveryBusy: editorBusy || editorSaving || maskBusy || printBusy || decisionBusy !== null,
-    resourceBlocker: version.status !== "DRAFT" || activatedVersion ? "使用中のテンプレートです。"
-      : loadFailed || !mappingFresh || maskDirty || printDirty || assistantSelection?.draftReviewRequired ? "既存の編集・保存状態を先に解決してください。" : null,
-    busy: operationBusy || printBusy || maskBusy,
-    blocker: version.status !== "DRAFT" || activatedVersion ? "使用中のテンプレートは直接操作できません。一覧の「編集」から開いてください。"
-      : loadFailed || !mappingFresh ? "保存状態を確認できません。既存の編集画面で再取得または保存を完了してください。"
-      : maskDirty || printDirty ? "マスク・印刷ページの未保存変更を、既存の編集画面で保存または取り消してください。"
-      : assistantSelection?.draftReviewRequired ? "復元した下書きの確認を既存の編集画面で完了してください。"
-      : !assistantCell ? ((assistantSelection?.selectedIds.length ?? 0) > 1 ? "複数のセルが選択されています。操作対象を1つにしてください。" : "帳票上のセルを1つ選択してください。")
-      : assistantCell.role === "mark" && !assistantChoice ? "選択肢エディタで、変更する選択肢を操作対象に選択してください。"
-      : assistantOperations.length === 0 ? "このセルには対応する操作がありません。接続や繰り返し構造は既存の編集画面で変更してください。" : null,
-    saveError: assistantSaveError ?? assistantSelection?.saveError ?? null,
-  };
   // 確認事項: 要対応 stays until fixed; 未設定 is what the steps still have to fill in.
   const requiredNotices = editorNotices.filter((notice) => !isUnsetEditorNotice(notice));
   const unsetNotices = editorNotices.filter(isUnsetEditorNotice);
@@ -1368,14 +1325,14 @@ function TemplateReview({
         </section>
       </div>}
       {isSpreadsheetTemplate && <PrintLayoutEditor
-        key={`${version.id}:${recoveryDiscardEpoch}`} versionId={version.id}
+        key={version.id} versionId={version.id}
         resourceRevision={authoringRevision} onMutationRevision={revision => {
           acceptRevision(revision);
           if (editingEnabled) void editingStore.acceptOwnRevision(revision).then(() => reportError("print-revision", null), error => {
             reportError("print-revision", errorMessage(error, "印刷操作後の編集状態を確認してください。"));
           });
         }}
-        disabled={editorDirty || editorBusy || maskDirty || maskBusy || assistantApplying || decisionBusy !== null}
+        disabled={editorDirty || editorBusy || maskDirty || maskBusy || decisionBusy !== null}
         onDirtyChange={setPrintDirty} onBusyChange={setPrintBusy} onSavedChange={setPrintSaved}
         initialSaved={Boolean(version.quality.printLayout)}
         onStateChange={setPrintState} externalState={printState}
@@ -1403,7 +1360,7 @@ function TemplateReview({
             ))}
           </nav>
           <div className="assistant-editor-workspace">
-          {editingEnabled ? <EditingControls store={editingStore} tableSelector={false} voiceOnly floatingAnchor=".layout-workbench .mapping-canvas-wrap"
+          {editingEnabled && <EditingControls store={editingStore} tableSelector={false} voiceOnly floatingAnchor=".layout-workbench .mapping-canvas-wrap"
             holdSelectionContext={analysisStatus.held}
             pageScope={currentPrintPage ? { mode: "current", pageId: `${currentPrintPage.page}:${currentPrintPage.range}` } : { mode: "all", pageId: null }}
             selectedEntities={assistantSelection?.selectedIds ?? []} selectionEpoch={assistantSelection?.selectionEpoch ?? 0}
@@ -1417,47 +1374,7 @@ function TemplateReview({
               acceptRevision(next.revision); setLayoutConfig(next.layout); setMappingConfig(next.mapping);
               setIdentityFields(identityFieldsFromResponse(next.mapping)); setDocumentNameRule(documentNameFromResponse(next.mapping));
               setMappingFresh(true); setLayoutVerified(next.quality.layoutVerified === true);
-              // The voice overlay shows the result as a bubble; a page banner would also scroll the page.
-              setAssistantSaveError(null);
-            }} /> : <AssistantPanel snapshot={assistantSnapshot} adapter={{
-            setApplying: setAssistantApplying,
-            saved: async (receipt, discardDraft = false) => {
-              try {
-                const [next, print] = await Promise.all([api.authoring(version.id), api.printLayout(version.id)]);
-                if (next.revision < receipt.revision) throw new Error("保存した内容をまだ読み込めません。少し待ってから画面を再読み込みしてください。");
-                if ((editorDirty || identityDirty || documentNameDirty || maskDirty || printDirty) && !discardDraft) throw new Error("未保存の入力を保持しています。");
-                if (editorBusy || editorSaving || maskBusy || printBusy || decisionBusy !== null) throw new Error("既存の保存を先に完了してください。");
-                if (!layoutEditorRef.current?.acceptAssistantSaved(next.layout, discardDraft)) throw new Error("編集中の入力を保持しています。保存結果を再確認してください。");
-                if (discardDraft && (maskDirty || printDirty)) { setRecoveryDiscardEpoch(current => current + 1); setMaskDirty(false); setPrintDirty(false); }
-                acceptRevision(next.revision);
-                setLayoutConfig(next.layout);
-                setMappingConfig(next.mapping);
-                setIdentityFields(identityFieldsFromResponse(next.mapping));
-                setDocumentNameRule(documentNameFromResponse(next.mapping));
-                setMappingFresh(true);
-                setLayoutVerified(next.quality.layoutVerified === true);
-                setPrintState(print);
-                setAssistantSaveError(null);
-                showToast({ tone: "success", quiet: true, title: `「${receipt.target.label}」${receipt.undoOfId ? "の変更を取り消しました" : "の変更を保存しました"}` });
-              } catch (reason) {
-                setAssistantSaveError("保存は完了しています。表示の再取得に失敗しました。");
-                throw reason;
-              }
-            },
-            begin: () => layoutEditorRef.current?.beginAssistant(),
-            end: () => layoutEditorRef.current?.endAssistant(),
-            save: async () => {
-              if (maskDirty || printDirty || operationBusy || loadFailed) return false;
-              return await layoutEditorRef.current?.saveIfNeeded() ?? false;
-            },
-            discard: () => {
-              if (maskDirty || printDirty || operationBusy || !mappingFresh || loadFailed) return false;
-              if (!layoutEditorRef.current?.discardUnsaved()) return false;
-              setIdentityFields(mappingConfig ? identityFieldsFromResponse(mappingConfig) : []);
-              setDocumentNameRule(mappingConfig ? documentNameFromResponse(mappingConfig) : null);
-              return true;
-            },
-          }} />}
+            }} />}
           {analysisEnabled && <TemplateAnalysisStatus store={analysisStore}
             blocked={layoutEditorDisabled || editorBusy || editingStatus.state !== "ready"}
             saving={editorSaving} onSave={() => { void layoutEditorRef.current?.saveIfNeeded(); }} />}
