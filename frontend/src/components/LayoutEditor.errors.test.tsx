@@ -27,7 +27,7 @@ async function detect() {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "枠を再検出" })); });
 }
 
-test("a failed request goes to the page's list instead of the floating message, and its success clears it", async () => {
+test("a failed request goes to the page's list, and its success clears it", async () => {
   const onErrorChange = vi.fn();
   const onDetect = vi.fn().mockRejectedValueOnce(new Error("枠の検出に失敗しました。")).mockResolvedValueOnce(layout);
   render(<LayoutEditor source="preview.png" initialLayout={layout} targets={[]} onSave={vi.fn()}
@@ -41,13 +41,15 @@ test("a failed request goes to the page's list instead of the floating message, 
   expect(onErrorChange).toHaveBeenLastCalledWith("detect", null);
 });
 
-test("without a page list, a failed request is still shown as the floating message", async () => {
-  const onDetect = vi.fn().mockRejectedValueOnce(new Error("枠の検出に失敗しました。"));
-  render(<LayoutEditor source="preview.png" initialLayout={layout} targets={[]} onSave={vi.fn()}
-    onDetect={onDetect} workflowStep="classify" />);
+test("a finished request shows no message floating over the page", async () => {
+  const onDetect = vi.fn().mockResolvedValueOnce(layout);
+  const { container } = render(<LayoutEditor source="preview.png" initialLayout={layout} targets={[]} onSave={vi.fn()}
+    onDetect={onDetect} onErrorChange={vi.fn()} workflowStep="classify" />);
 
   await detect();
-  expect(screen.getByText("「枠を再検出」を完了できませんでした。枠の検出に失敗しました。")).toBeInTheDocument();
+  expect(onDetect).toHaveBeenCalledOnce();
+  expect(screen.queryByText(/個の枠を検出しました/)).not.toBeInTheDocument();
+  expect(container.querySelector(".layout-status-slot")).toBeNull();
 });
 
 test("when no box can be chosen for checking, the list points to the step that makes one", () => {

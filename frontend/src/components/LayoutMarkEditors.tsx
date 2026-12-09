@@ -668,7 +668,7 @@ function MultipleChoiceToggle({ value, onChange }: {
 /** One setting for many selection boxes at once; symbol and checklist boxes keep their own reading. */
 export function MarkBulkEditor({ cells, onApply, onSuggest, suggesting = false, onUndoSuggest, similarOffer = null }: {
   cells: LayoutCell[];
-  onApply: (markSets: Map<string, LayoutMarkSet[]>, note: string) => void;
+  onApply: (markSets: Map<string, LayoutMarkSet[]>) => void;
   onSuggest?: (cellIds: string[], hint: string) => void;
   suggesting?: boolean;
   onUndoSuggest?: () => void;
@@ -691,12 +691,12 @@ export function MarkBulkEditor({ cells, onApply, onSuggest, suggesting = false, 
   })();
   if (editable.length === 0) return null;
   const setsOf = (cell: LayoutCell) => cell.markSets?.length ? cell.markSets : genericManualChoicePreset(cell);
-  const apply = (patch: Partial<LayoutMarkSet>, text: string) => {
+  const apply = (patch: Partial<LayoutMarkSet>) => {
     const updates = new Map(editable.map((cell) => {
       const sets = setsOf(cell);
       return [cell.id, [{ ...sets[0], ...patch }, ...sets.slice(1)]] as [string, LayoutMarkSet[]];
     }));
-    onApply(updates, `選択欄${updates.size}件の${text}`);
+    onApply(updates);
   };
   const labels = [...new Set(names.split(/[、,，・/／\s　]+/).map((label) => label.trim()).filter(Boolean))].slice(0, 50);
   const applyNames = () => {
@@ -710,7 +710,7 @@ export function MarkBulkEditor({ cells, onApply, onSuggest, suggesting = false, 
       }));
       return [cell.id, [{ ...sets[0], options }, ...sets.slice(1)]] as [string, LayoutMarkSet[]];
     }));
-    onApply(updates, `選択肢を「${labels.join("・")}」にしました。`);
+    onApply(updates);
   };
   return (
     <fieldset className="mark-cell-editor mark-bulk-editor">
@@ -738,8 +738,7 @@ export function MarkBulkEditor({ cells, onApply, onSuggest, suggesting = false, 
             onClick={applyNames}>全件に設定</button>
         </span>
       </label>
-      <MultipleChoiceToggle value={selection} onChange={(selectionMode) => apply({ selectionMode },
-        selectionMode === "multiple" ? "複数選択を可能にしました。" : "複数選択をできないようにしました。")} />
+      <MultipleChoiceToggle value={selection} onChange={(selectionMode) => apply({ selectionMode })} />
       {skipped > 0 && <p>記号・チェックリストの{skipped}件は対象外です。</p>}
     </fieldset>
   );
