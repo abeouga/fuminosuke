@@ -53,7 +53,7 @@ test("without a page list, a failed request is still shown as the floating messa
 test("when no box can be chosen for checking, the list points to the step that makes one", () => {
   const onNoticesChange = vi.fn();
   render(<LayoutEditor source="preview.png" initialLayout={layout} targets={[]} onSave={vi.fn()}
-    onNoticesChange={onNoticesChange} workflowStep="identity" />);
+    onDetect={vi.fn()} onNoticesChange={onNoticesChange} workflowStep="identity" />);
 
   expect(onNoticesChange.mock.lastCall?.[0]).toContainEqual(expect.objectContaining({ key: "identity", step: "meaning" }));
   expect(screen.getByText("選べる欄はまだありません。")).toBeInTheDocument();
