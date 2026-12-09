@@ -178,6 +178,13 @@ class ManualCompiler:
                         # stage. Seeding their future semantic settings here
                         # would prevent the preceding role command from running.
                         if not whole:
+                            # Option regions need a staged mark set, and a cell
+                            # with mark sets refuses cell.set_role. Stage the box
+                            # as an input together with its regions instead;
+                            # mark.configure still rejects boxes that cannot
+                            # hold choices (virtual headings, composite fields).
+                            if old["role"] not in {"input", "mark"}:
+                                old["role"] = "input"
                             old["markSets"].append(seed)
                     previous_options = indexed(previous["options"]) if previous else {}
                     specs_options = []
