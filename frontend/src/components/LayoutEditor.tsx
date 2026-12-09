@@ -145,7 +145,6 @@ export type LayoutEditorHandle = {
   saveIfNeeded: () => Promise<boolean>;
   beginAssistant: () => void;
   endAssistant: () => void;
-  discardUnsaved: () => boolean;
   acceptAssistantSaved: (layout: LayoutDefinition, discardDraft: boolean) => boolean;
   acceptOwnSaved: (submitted: LayoutDefinition, saved: LayoutDefinition) => void;
   acceptReviewedSaved: (previousSaved: LayoutDefinition, reviewedSaved: LayoutDefinition) => void;
@@ -350,8 +349,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       window.removeEventListener("blur", resetPointers); onInteractionChange?.(false);
     };
   }, [operationEndSave, syncInteraction, onInteractionChange]);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [assistantChoice, setAssistantChoice] = useState<{ cellId: string; markSetId: string; choiceId: string } | null>(null);
   const lastAutoSaveAttemptSignatureRef = useRef<string | null>(null);
   const [restoredLayout] = useState(() => uniqueLabelPoolIds(restoreLayoutDraft(initialLayout, draftStorageKey)));
   const [layout, setLayoutState] = useState(restoredLayout);
@@ -413,7 +410,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
   const virtualHeadingId = useRef<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  useEffect(() => { setAssistantChoice(null); }, [selectedId, pageView?.page, pageView?.range, workflowStep]);
   const [warningFocusRequest, setWarningFocusRequest] = useState<LayoutEditorFocusRequest | null>(null);
   const [identityGroupOptions, setIdentityGroupOptions] = useState<Array<{ id: string; label: string }>>(
     () => {
@@ -657,9 +653,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       void onUndoSaved().then(saved => {
         const normalized = normalizeLayout(saved);
         setLayoutSystem(normalized); setBaselineSignature(layoutSignature(normalized));
-        setSaveError(null); reportError("undo", null);
+        reportError("undo", null);
       }).catch(error => {
-        setSaveError(error instanceof Error ? error.message : "取り消し結果を確認してください。");
         reportError("undo", failureText("変更を取り消せませんでした。", error));
       })
         .finally(() => { operationLockRef.current = false; setSaving(false); });
@@ -899,30 +894,11 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
   const selected = layout.cells.find((cell) => cell.id === selectedId) ?? null;
   const assistantSelectedIds = useMemo(() => [...new Set([...selectedIds, ...(selectedId ? [selectedId] : [])])].sort(), [selectedIds, selectedId]);
   const assistantInteraction = useInteractionContext(
-    JSON.stringify([assistantSelectedIds, assistantChoice, pageView?.page, pageView?.range, workflowStep, mode]),
-    JSON.stringify([currentSignature, documentIdentityFields, documentNameRule]),
+    JSON.stringify([assistantSelectedIds, pageView?.page, pageView?.range, workflowStep, mode]),
   );
-  const assistantSelection = useMemo<LayoutAssistantSelection>(() => {
-    const cell = assistantSelectedIds.length === 1 && selected && displayCellById.has(selected.id) ? selected : null;
-    const set = cell && assistantChoice?.cellId === cell.id ? cell.markSets?.find(item => item.id === assistantChoice.markSetId) : undefined;
-    const option = set?.options.find(item => item.id === assistantChoice?.choiceId);
-    const displayCell = cell ? displayCellById.get(cell.id) : null;
-    return {
-      selectedIds: assistantSelectedIds, cell,
-      choice: set && option ? { markSetId: set.id, choiceId: option.id, label: option.label, value: option.value, tracksLabel: set.recognitionMode === "symbol" || set.recognitionMode === "checklist" } : null,
-      selectionEpoch: assistantInteraction.selectionEpoch,
-      localEditEpoch: assistantInteraction.localEditEpoch,
-      snapshotKey: baselineSignature,
-      pageId: pageView ? `${pageView.page}:${pageView.range}` : null,
-      categoryChangeBlocked: Boolean(cell && (cell.virtual || cell.readingMode === "number" || cell.markSets?.length || cell.compositeSubfields?.length
-        || layout.relations.some(relation => relation.inputCellId === cell.id || relation.labelCellIds.includes(cell.id) || relation.parentLabelCellId === cell.id)
-        || layout.cells.some(other => other.parentLabelCellId === cell.id)
-        || layout.recordGroups?.some(group => group.inputCellIds.includes(cell.id) || group.recordKeyCellId === cell.id)
-        || layout.recordSections?.some(section => section.recordLabelCellIds.includes(cell.id) || section.recordLabelCellId === cell.id || section.rowKeyCellIds?.includes(cell.id) || section.parentLabelCellId === cell.id))),
-      image: displayCell ? { kind: "region", url: pageView?.imageUrl ?? source, x: displayCell.x, y: displayCell.y, width: displayCell.width, height: displayCell.height, imageWidth: displayWidth, imageHeight: displayHeight } : null,
-      draftReviewRequired, saveError,
-    };
-  }, [assistantSelectedIds, selected, displayCellById, assistantChoice, assistantInteraction.selectionEpoch, assistantInteraction.localEditEpoch, baselineSignature, pageView, layout.relations, layout.cells, layout.recordGroups, layout.recordSections, source, displayWidth, displayHeight, draftReviewRequired, saveError]);
+  const assistantSelection = useMemo<LayoutAssistantSelection>(() => ({
+    selectedIds: assistantSelectedIds, selectionEpoch: assistantInteraction.selectionEpoch, draftReviewRequired,
+  }), [assistantSelectedIds, assistantInteraction.selectionEpoch, draftReviewRequired]);
   const lastAssistantSelectionRef = useRef("");
   useLayoutEffect(() => {
     const signature = JSON.stringify(assistantSelection);
@@ -1341,7 +1317,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       return !dirty;
     }
     operationLockRef.current = true;
-    setSaveError(null);
     setSaving(true);
     lastAutoSaveAttemptSignatureRef.current = currentSignature + saveSignal;
     // Authoring can continue during either an automatic or a navigation save.
@@ -1362,7 +1337,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       // mapping refresh failed). Even an edit back to the old baseline is
       // unconfirmed and must remain recoverable until a complete save succeeds.
       setBaselineSignature("");
-      setSaveError(error instanceof Error ? error.message : "レイアウトを保存できませんでした。");
       reportError("save", failureText("変更を保存できませんでした。", error));
       flushRef.current?.resolve(false);
       flushRef.current = null;
@@ -1401,17 +1375,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     assistantPausedRef.current = false;
     setAssistantPaused(false);
   }, []);
-  const discardUnsaved = useCallback(() => {
-    if (disabled || operationLockRef.current || saveError || flushRequested) return false;
-    const normalized = normalizeLayout(initialLayout);
-    setLayoutSystem(normalized);
-    setBaselineSignature(layoutSignature(normalized));
-    setDraftReviewRequired(false);
-    relationHistory.current = [];
-    setHistoryDepth(0);
-    lastAutoSaveAttemptSignatureRef.current = null;
-    return true;
-  }, [disabled, saveError, flushRequested, initialLayout]);
   const acceptAssistantSaved = useCallback((saved: LayoutDefinition, discardDraft: boolean) => {
     if (operationLockRef.current || flushRequested || (dirtyRef.current && !discardDraft)) return false;
     const normalized = normalizeLayout(saved);
@@ -1419,7 +1382,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     setLayoutSystem(normalized);
     setBaselineSignature(layoutSignature(normalized));
     setDraftReviewRequired(false);
-    setSaveError(null);
     relationHistory.current = [];
     setHistoryDepth(0);
     lastAutoSaveAttemptSignatureRef.current = null;
@@ -1438,7 +1400,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       lastAutoSaveAttemptSignatureRef.current = layoutSignature(updated) + saveSignal;
       return updated;
     });
-    setBaselineSignature(layoutSignature(normalized)); setSaveError(null); setDraftReviewRequired(false);
+    setBaselineSignature(layoutSignature(normalized)); setDraftReviewRequired(false);
   }, [reconcileSaved, saveSignal]);
   // External state is reconciled only by the explicit review action in the
   // parent. Never call this alias from automatic response/context refreshes.
@@ -1474,7 +1436,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     const sx = layoutRef.current.canonicalWidth / rect.width, sy = layoutRef.current.canonicalHeight / rect.height;
     return [(left - rect.left) * sx, (top - rect.top) * sy, (right - left) * sx, (bottom - top) * sy].map(Math.round);
   }, [selectedIds, selectedId]);
-  useImperativeHandle(ref, () => ({ readAnalysisDraft, readAnalysisPriority, matchesAnalysisDraft, applyAnalysisDraft, saveIfNeeded: flushLatest, beginAssistant, endAssistant, discardUnsaved, acceptAssistantSaved, acceptOwnSaved, acceptReviewedSaved: acceptOwnSaved }), [readAnalysisDraft, readAnalysisPriority, matchesAnalysisDraft, applyAnalysisDraft, flushLatest, beginAssistant, endAssistant, discardUnsaved, acceptAssistantSaved, acceptOwnSaved]);
+  useImperativeHandle(ref, () => ({ readAnalysisDraft, readAnalysisPriority, matchesAnalysisDraft, applyAnalysisDraft, saveIfNeeded: flushLatest, beginAssistant, endAssistant, acceptAssistantSaved, acceptOwnSaved, acceptReviewedSaved: acceptOwnSaved }), [readAnalysisDraft, readAnalysisPriority, matchesAnalysisDraft, applyAnalysisDraft, flushLatest, beginAssistant, endAssistant, acceptAssistantSaved, acceptOwnSaved]);
   useEffect(() => {
     if (!flushRequested || saving || busy) return;
     if (operationEndSave && interactionActive) return;
@@ -4690,8 +4652,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                     canonicalWidth={layout.canonicalWidth}
                     canonicalHeight={layout.canonicalHeight}
                     onChange={(markSets) => patchCell(selected.id, { markSets })}
-                    selectedChoiceId={assistantChoice?.cellId === selected.id ? assistantChoice.choiceId : null}
-                    onChoiceSelect={operationEndSave ? undefined : (markSetId, choiceId) => setAssistantChoice({ cellId: selected.id, markSetId, choiceId })}
                     hideTarget={!DIRECT_TARGET_EDITING_VISIBLE || Boolean(selectedChecklist?.targetPath)
                       && layout.relations.some(relation => relation.inputCellId === selected.id)}
                     onSuggest={onSuggestMarkOptions ? hint => void suggestMarkOptions([selected.id], hint) : undefined}

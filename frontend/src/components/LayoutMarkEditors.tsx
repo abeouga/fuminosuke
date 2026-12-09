@@ -108,8 +108,6 @@ export function MarkCellEditor({
   canonicalWidth,
   canonicalHeight,
   onChange,
-  selectedChoiceId,
-  onChoiceSelect,
   hideTarget = false,
   onSuggest,
   suggesting = false,
@@ -124,8 +122,6 @@ export function MarkCellEditor({
   canonicalWidth: number;
   canonicalHeight: number;
   onChange: (sets: LayoutMarkSet[]) => void;
-  selectedChoiceId?: string | null;
-  onChoiceSelect?: (markSetId: string, choiceId: string) => void;
   /** The storage target already comes from the label connection drawn on the form. */
   hideTarget?: boolean;
   /** Reads the printed choices from the template image (the model); absent when not configured. */
@@ -305,7 +301,6 @@ export function MarkCellEditor({
         && start.y >= option.y && start.y <= option.y + option.height);
       setHighlighted(hit?.id ?? null);
       setPicked(hit?.id ?? null);
-      if (hit) onChoiceSelect?.(markSet.id, hit.id);
       return;
     }
     if (markSet.options.length >= 50) return;
@@ -409,7 +404,7 @@ export function MarkCellEditor({
           .map(([stored, index]) => {
           const option = moving?.id === stored.id ? { ...stored, ...moving.rect } : stored;
           return (
-          <g key={option.id} className={`mark-option-region${selectedChoiceId === option.id || highlighted === option.id || picked === option.id ? " active" : ""}`}>
+          <g key={option.id} className={`mark-option-region${highlighted === option.id || picked === option.id ? " active" : ""}`}>
             <rect x={option.x} y={option.y} width={option.width} height={option.height} />
             <text x={option.x + 0.5} y={option.y + 0.5} style={{ fontSize: Math.max(4, Math.min(option.height * 0.32, cell.height * 0.13)) }}>
               {choiceNumber(index)}
@@ -512,7 +507,7 @@ export function MarkCellEditor({
           <SortableContext items={markSet.options.map(option => option.id)} strategy={verticalListSortingStrategy}>
         {ordered.map((option) => (
           <SortableChoice key={option.id} id={option.id} label={option.label}
-            className={selectedChoiceId === option.id || highlighted === option.id ? "active" : undefined}
+            className={highlighted === option.id ? "active" : undefined}
             onMouseEnter={() => showImage && setHighlighted(option.id)} onMouseLeave={() => showImage && setHighlighted(null)}
             number={choiceNumber(numberOf.get(option.id) ?? 0)}>
             <input
@@ -522,7 +517,7 @@ export function MarkCellEditor({
               placeholder={showImage ? "名前を入力" : undefined}
               autoFocus={focusOptionId === option.id}
               onFocusCapture={(event) => { if (focusOptionId === option.id) event.currentTarget.select(); }}
-              onFocus={() => { if (showImage) setPicked(option.id); else onChoiceSelect?.(markSet.id, option.id); }}
+              onFocus={() => { if (showImage) setPicked(option.id); }}
               onBlur={() => {
                 if (focusOptionId === option.id) setFocusOptionId(null);
                 // A name another choice already has is refused on save; number it instead.

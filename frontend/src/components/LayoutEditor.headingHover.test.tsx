@@ -120,7 +120,7 @@ test("saved voice layout retains an existing selection without inventing a selec
   expect(selected.selectedIds).toEqual(["child0"]);
   const saved = { ...initial, cells: initial.cells.map(cell => cell.id === "child0" ? { ...cell, fieldLabel: "受理番号" } : cell) };
   view.rerender(<LayoutEditor {...props} initialLayout={saved} />);
-  expect(onAssistantSelectionChange.mock.lastCall![0]).toMatchObject({ selectedIds: ["child0"], selectionEpoch: selected.selectionEpoch, cell: { fieldLabel: "受理番号" } });
+  expect(onAssistantSelectionChange.mock.lastCall![0]).toMatchObject({ selectedIds: ["child0"], selectionEpoch: selected.selectionEpoch });
   expect(props.onSave).not.toHaveBeenCalled();
   view.rerender(<LayoutEditor {...props} initialLayout={{ ...saved, cells: saved.cells.filter(cell => cell.id !== "child0") }} />);
   expect(onAssistantSelectionChange.mock.lastCall![0].selectedIds).toEqual([]);

@@ -2,13 +2,11 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { isPhoneDevice } from "../hooks/usePhoneDevice";
 import { FiArrowLeft, FiArrowRight, FiCheck, FiEdit2, FiEdit3, FiFileText, FiRefreshCw, FiSave } from "react-icons/fi";
 import { ApiError, api } from "../api";
-import { AssistantPanel } from "../assistant/AssistantPanel";
 import { EditingControls } from "../editing/EditingControls";
 import { ReviewAiFocus } from "../editing/AiFocusLayer";
 import { v2client as editingClient, EditingError } from "../editing/v2client";
 import { resourceEditingStore } from "../editing/workbenchStore";
 import { useInteractionContext } from "../assistant/useInteractionContext";
-import type { AssistantSnapshot } from "../assistant/contracts";
 import { PagedReviewPage } from "./PagedReviewPage";
 import { ExcelExportActions } from "../components/ExcelExportActions";
 import { AnchoredReviewPopover, ReviewPaint, ReviewPenSurface, RegionPreviewFlyIn, useReviewPaint, ReviewChecklists, ReviewChoiceLabels, choiceLabelsByPath, ReviewJoins, ReviewRenaming, checklistOptionsByPath, ReviewSeriesMarks, buildReviewDisplayModel, reviewDisplayBlocks, CellStatusPopover, MarkStatusPopover, markPopoverIsWide, reviewEntryLabel, GenericRecordReviewTable, IndependentReviewGroups, KeyValueReviewTable, ReviewResultsToolbar, ReviewDraftBoundary, ReviewTableSection, VoiceTableTarget, reviewEntryContext, sectionItemPaths, type ReadingEntry, type ReviewDisplayRecordSection, type ReviewInteractionMode } from "../components/OcrReviewResults";
@@ -75,8 +73,6 @@ export function ReviewPage({ jobId, onClose, onConfirmed, onNavigationGuardChang
         latest: OcrResult | null;
     } | null>(null);
     const [assistantSaveError, setAssistantSaveError] = useState<string | null>(null);
-    const [assistantApplying, setAssistantApplying] = useState(false);
-    const [recoveryDiscardEpoch, setRecoveryDiscardEpoch] = useState(0);
     const editingStore = useMemo(() => resourceEditingStore("ocr", jobId), [jobId]);
     const editingStatus = useSyncExternalStore(editingStore.subscribe, editingStore.getSnapshot);
     const [editingEnabled, setEditingEnabled] = useState<boolean | null>(null);
@@ -142,7 +138,7 @@ export function ReviewPage({ jobId, onClose, onConfirmed, onNavigationGuardChang
     draftRef.current = draft;
     const reopenRequest = useRef<Promise<OcrResult> | null>(null);
     const dirty = Boolean(result && draft && !result.confirmed && (JSON.stringify(draft) !== JSON.stringify(result.result) || name !== result.documentName));
-    const locked = Boolean(result?.confirmed || busy || assistantApplying || conflict);
+    const locked = Boolean(result?.confirmed || busy || conflict);
     useEffect(() => {
         if (!editingEnabled || !result || !draft || result.confirmed || locked || saving || inlineDirty || assistantSaveError || JSON.stringify(draft) === JSON.stringify(result.result)) return;
         // A short pause after the last key, so a save does not run for every letter.
@@ -186,7 +182,7 @@ export function ReviewPage({ jobId, onClose, onConfirmed, onNavigationGuardChang
         return () => { active = false; };
     }, [jobId, autoReopenConfirmed, loadAttempt]);
     useEffect(() => {
-        const guarded = dirty || inlineDirty || busy || saving || assistantApplying || Boolean(conflict);
+        const guarded = dirty || inlineDirty || busy || saving || Boolean(conflict);
         onNavigationGuardChange?.(guarded);
         const guard = (event: BeforeUnloadEvent) => {
             if (guarded) {
@@ -196,7 +192,7 @@ export function ReviewPage({ jobId, onClose, onConfirmed, onNavigationGuardChang
         };
         window.addEventListener("beforeunload", guard);
         return () => { onNavigationGuardChange?.(false); window.removeEventListener("beforeunload", guard); };
-    }, [dirty, inlineDirty, busy, saving, assistantApplying, conflict, onNavigationGuardChange]);
+    }, [dirty, inlineDirty, busy, saving, conflict, onNavigationGuardChange]);
     // A re-edit left without confirming goes back to the confirmed version, so the document stays on
     // the shelf. Without any change this happens silently, also when leaving by the side menu.
     // Another screen (another tab, the phone…) with this reading open is told before anything changes.
@@ -205,7 +201,7 @@ export function ReviewPage({ jobId, onClose, onConfirmed, onNavigationGuardChang
     const presenceDialog = <ReviewPresenceDialog presence={presence} closeLabel={closeLabel} onClose={() => onClose(true)}/>;
     // A screen that is not the one editing never puts back a re-edit the other screen is making.
     const reopenedUnchanged = !elsewhere && Boolean(result?.reopened && !result.confirmed && !result.changedSinceConfirmed
-        && !dirty && !inlineDirty && !busy && !saving && !assistantApplying && !conflict);
+        && !dirty && !inlineDirty && !busy && !saving && !conflict);
     const leaveState = useRef({ reopenedUnchanged, revision: result?.revision ?? 0 });
     leaveState.current = { reopenedUnchanged, revision: result?.revision ?? 0 };
     useEffect(() => () => {
@@ -445,29 +441,7 @@ export function ReviewPage({ jobId, onClose, onConfirmed, onNavigationGuardChang
             setBusy(false);
         }
     }
-    const assistantInteraction = useInteractionContext(
-        JSON.stringify([jobId, selected, mode, identityChecked]),
-        JSON.stringify([draft, name, inlineDirty, result?.confirmed, conflict]),
-    );
-    const assistantSnapshot: AssistantSnapshot = {
-        context: { ...assistantInteraction, resourceKind: "ocr", jobId, resourceRevision: result?.revision ?? null,
-            snapshotKey: JSON.stringify([result?.revision, result?.confirmed]), mappingId: selectedPreview?.mappingId ?? null, targetPath: selected },
-        target: selectedEntry ? { label: reviewEntryContext(display, selectedEntry), currentValue: selectedEntry.value.normalized ?? selectedEntry.value.raw,
-            ...(selectedPreview?.artifactUrl ? { image: { kind: "crop", url: selectedPreview.artifactUrl } as const } : {}) } : null,
-        operations: selectedEntry && selectedPreview?.mappingId && selectedPreview.mappingType !== "mark" ? ["ocr.set_value"] : [],
-        dirty, busy: busy || assistantApplying,
-        recoveryDirty: dirty || inlineDirty || Boolean(conflict), recoveryBusy: busy,
-        resourceBlocker: result?.confirmed ? "確定済みです。" : conflict || inlineDirty || contextError ? "既存の入力・競合を先に解決してください。" : null,
-        blocker: result?.confirmed ? "確定済みです。既存の再編集操作で下書きに戻してください。"
-            : conflict ? "競合中の入力を保持しています。最新結果との照合を先に完了してください。"
-            : inlineDirty ? "表の入力途中です。入力を確定または取り消してから続けてください。"
-            : result && name !== result.documentName ? "書類名の変更を確定するか、元の名前に戻してから続けてください。"
-            : mode !== "edit" ? "編集モードで対象を選択してください。"
-            : !selectedEntry ? "結果の項目を1つ選択してください。"
-            : !selectedPreview?.mappingId ? "選択欄の対応情報を取得できません。別の欄へ代替実行はしません。"
-            : selectedPreview.mappingType === "mark" ? "選択式の読み取り値は、既存の選択画面で修正してください。" : null,
-        saveError: assistantSaveError,
-    };
+    const assistantInteraction = useInteractionContext(JSON.stringify([jobId, selected, mode, identityChecked]));
     if (paged)
         return <PagedReviewPage jobId={jobId} templateNames={templateNames} onClose={onClose} onConfirmed={onConfirmed} closeLabel={closeLabel} onNavigationGuardChange={onNavigationGuardChange}/>;
     if (!result || !draft)
@@ -542,11 +516,11 @@ export function ReviewPage({ jobId, onClose, onConfirmed, onNavigationGuardChang
         if (!sentName) { setNameWanted(value => value + 1); return; }
         setConfirmDialog(true);
       }}><FiCheck />内容を確定する</button></>;
-    return <ReviewDraftBoundary key={recoveryDiscardEpoch} onDirtyChange={setInlineDirty}><div ref={reviewRoot} className="page-stack review-page">
-    <header className="page-header split has-back"><button className="ghost page-back" disabled={assistantApplying || busy} onClick={leave}><FiArrowLeft />{phone ? "戻る" : closeLabel}</button><div><h1>{result.confirmed ? (phone ? result.documentName : "確定済みの読み取り結果") : isUpdate ? "書類の更新" : phone ? "読み取りの確認" : "読み取り結果の確認・修正"}</h1></div>
+    return <ReviewDraftBoundary onDirtyChange={setInlineDirty}><div ref={reviewRoot} className="page-stack review-page">
+    <header className="page-header split has-back"><button className="ghost page-back" disabled={busy} onClick={leave}><FiArrowLeft />{phone ? "戻る" : closeLabel}</button><div><h1>{result.confirmed ? (phone ? result.documentName : "確定済みの読み取り結果") : isUpdate ? "書類の更新" : phone ? "読み取りの確認" : "読み取り結果の確認・修正"}</h1></div>
 <div className="page-actions review-header-actions">
       {result.confirmed ? <>{!phone && <span className="review-confirmed-name" title={result.documentName}>{result.documentName}</span>}<button className="secondary" disabled={busy} onClick={() => void reopen()}><FiEdit3 />再編集</button><ExcelExportActions jobId={jobId} documentName={result.documentName}/></> : <>
-      {canDiscard && <DiscardReading jobId={jobId} disabled={busy || saving || assistantApplying} onDiscarded={() => onClose(true)}/>}
+      {canDiscard && <DiscardReading jobId={jobId} disabled={busy || saving} onDiscarded={() => onClose(true)}/>}
       {/* Edits are saved by themselves; a button only when that stopped (it failed) or cannot run (editing API off). */}
       {editingEnabled && assistantSaveError
         ? <button className="secondary review-save-retry" disabled={locked || inlineDirty || saving} title={assistantSaveError} onClick={() => void save()}>{saving ? <Spinner /> : <FiRefreshCw />}もう一度保存</button>
@@ -619,7 +593,7 @@ export function ReviewPage({ jobId, onClose, onConfirmed, onNavigationGuardChang
     </ReviewPaint.Provider></ReviewJoins.Provider></ReviewRenaming.Provider></ReviewChoiceLabels.Provider></ReviewChecklists.Provider></ReviewSeriesMarks.Provider></VoiceTableTarget.Provider>
     {editingEnabled && <ReviewAiFocus rootRef={reviewRoot} focus={editingStatus.focus} context={editingStatus.context} viewRevision={result.revision} />}
     {/* Voice input and undo float over the form image like on the template screen; results speak in its bubble. */}
-    {editingEnabled ? <EditingControls store={editingStore} pageScope={{ mode: "all", pageId: null }} tableSelector={false}
+    {editingEnabled && <EditingControls store={editingStore} pageScope={{ mode: "all", pageId: null }} tableSelector={false}
       voiceOnly textInstructions floatingAnchor=".generic-review-source .ocr-page-preview" attach={aiAttach}
       selectedEntities={selected?.startsWith("fields.") ? [selected.slice(7)] : []} selectionEpoch={assistantInteraction.selectionEpoch}
       manualActive={dirty || inlineDirty || busy || Boolean(conflict)}
@@ -628,30 +602,7 @@ export function ReviewPage({ jobId, onClose, onConfirmed, onNavigationGuardChang
         if (!saved.ocr) throw new Error("保存済みの読み取り結果を取得できません。");
         if (dirty || inlineDirty || busy || conflict) throw new Error("保存済み・表示更新待ちです。未保存の入力を保持しています。");
         accept(saved.ocr);
-      }} /> : <AssistantPanel snapshot={assistantSnapshot} adapter={{ begin: () => undefined, end: () => undefined,
-      setApplying: setAssistantApplying,
-      saved: async (receipt, discardDraft = false) => {
-        try {
-          const next = await api.result(jobId);
-          if (next.revision < receipt.revision) throw new Error("保存した内容をまだ読み込めません。少し待ってから画面を再読み込みしてください。");
-          if ((dirty || conflict || inlineDirty) && !discardDraft) throw new Error("未保存の入力を保持しています。");
-          if (busy) throw new Error("保存中の処理を先に完了してください。");
-          if (discardDraft && inlineDirty) { setRecoveryDiscardEpoch(current => current + 1); setInlineDirty(false); }
-          accept(next);
-          setConflict(null);
-          setMessage(`「${receipt.target.label}」${receipt.undoOfId ? "の変更を取り消しました。" : "の変更を保存しました。"}`);
-        } catch (reason) {
-          setAssistantSaveError("保存は完了しています。表示の再取得に失敗しました。");
-          throw reason;
-        }
-      },
-      save,
-      discard: () => {
-        if (!result || busy || conflict || inlineDirty || assistantSaveError) return false;
-        setDraft(result.result); setName(result.documentName); setError(null); setMessage("未保存の修正を破棄しました。");
-        return true;
-      },
-    }} />}</div></ReviewAiDragProvider>
+      }} />}</div></ReviewAiDragProvider>
     {editingEnabled && ["recovering", "saved_display_pending"].includes(editingStatus.state) && <section className="inline-warning" aria-label="修正保存の復旧">
       <p role="status">{editingStatus.message}</p>
       <button className="secondary" disabled={busy || inlineDirty} onClick={() => void recoverSaved()}>保存結果を再取得</button>
