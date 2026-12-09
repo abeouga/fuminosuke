@@ -176,9 +176,6 @@
 .layout-preview-zoom-value { min-width: 44px; color: #314c60; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
 .ux-shell .layout-display-content .ocr-alignment-switch { margin: 0; }
 .ux-shell .layout-display-content .layout-magnifier-control { flex-wrap: wrap; height: auto; min-width: 0; }
-.ux-shell .layout-status-slot { height: auto; min-height: 0; max-height: 58px; }
-.ux-shell .layout-status-slot:empty { display: none; }
-.ux-shell .layout-status-slot .layout-status { height: auto; max-height: 58px; margin: 0; padding: 7px 10px; }
 .ux-shell .layout-workbench { grid-template-columns: minmax(0, 1fr) 272px; gap: 12px; align-items: start; }
 .ux-shell .layout-workbench .mapping-canvas-wrap { padding: 7px; max-height: 80dvh; background: #dce3e9; border-color: #b8c5d0; border-radius: 8px; }
 .ux-shell .layout-workbench .layout-properties { max-height: 80dvh; border-color: var(--ui-border); background: #fff; border-radius: 8px; }
@@ -342,10 +339,6 @@ td.ocr-cell-painted.ocr-cell-warning { box-shadow: inset 4px 0 0 #e0b52c; }
   .generic-review-source .ocr-page-preview img { max-height: 70vh; }
 }
 
-/* Keep the direct drag-to-connect workflow; only its wire feedback changes. */
-.ux-shell .layout-wire-hint { display: flex; align-items: center; gap: 8px; margin: 0; color: #176576; font-size: 12px; line-height: 1.6; }
-.ux-shell .layout-wire-hint svg { flex-shrink: 0; }
-
 /* Editing tools: a vertical column floating in a corner of the preview (voice has its own). */
 .layout-floating-tools { pointer-events: auto; display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: max-content; max-width: 190px; padding: 6px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffffee; box-shadow: 0 6px 20px #0f172a2e; backdrop-filter: blur(4px); }
 .layout-floating-tools.is-dragging { opacity: .85; z-index: 80; }
@@ -418,20 +411,6 @@ td.ocr-cell-painted.ocr-cell-warning { box-shadow: inset 4px 0 0 #e0b52c; }
   .template-authoring-workspace .authoring-header-actions .mapping-warning-list { right: auto; left: 0; }
 }
 
-/* Template editor: status messages float above the page instead of pushing the preview down. */
-.ux-shell .layout-status-slot {
-  position: fixed; left: 50%; bottom: 24px; z-index: 95; transform: translateX(-50%);
-  height: auto; min-height: 0; max-height: none; width: max-content; max-width: min(620px, calc(100vw - 32px));
-  overflow: visible; pointer-events: none;
-}
-.ux-shell .layout-status-slot > p {
-  pointer-events: auto; display: flex; align-items: center; gap: 8px; margin: 0;
-  border: 1px solid #b9cad8; border-radius: 10px; background: #f6faffef; padding: 8px 12px;
-  box-shadow: 0 8px 24px #0f172a2e; font-size: 12px; line-height: 1.6; backdrop-filter: blur(4px);
-}
-.ux-shell .layout-status-slot .layout-status { height: auto; max-height: none; overflow: visible; }
-.layout-status-close { flex: 0 0 auto; display: grid; place-items: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #52687a; }
-.layout-status-close:hover { background: #e3edf5; }
 /* Hover description of a tool. */
 .layout-tool-tip {
   position: fixed; z-index: 120; transform: translateY(-50%); max-width: 240px; padding: 6px 10px;

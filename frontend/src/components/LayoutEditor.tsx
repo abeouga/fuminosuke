@@ -459,24 +459,12 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
   const [previewZoom, setPreviewZoom] = useState(PREVIEW_ZOOM_FIT_WIDTH);
   // The part of the page in the middle of the view, kept there when the zoom changes.
   const previewZoomAnchorRef = useRef<{ x: number; y: number } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const errorCallbackRef = useRef(onErrorChange);
   errorCallbackRef.current = onErrorChange;
-  // A failed request is listed by the page until it succeeds; the floating message is kept for
-  // what the user is doing now (progress, results, and an action that cannot be done this way).
+  // A failed request is listed by the page until it succeeds.
   const reportError = useCallback((key: LayoutEditorErrorKey, text: string | null) => {
-    if (errorCallbackRef.current) errorCallbackRef.current(key, text);
-    else if (text) setMessage(text);
+    errorCallbackRef.current?.(key, text);
   }, []);
-  // A message floats over the page and fades after a while (or when closed).
-  const [hiddenMessage, setHiddenMessage] = useState<string | null>(null);
-  const [messageRepeat, setMessageRepeat] = useState(0);
-  useEffect(() => {
-    if (!message) return;
-    setHiddenMessage(null);
-    const timer = window.setTimeout(() => setHiddenMessage(message), 8000);
-    return () => window.clearTimeout(timer);
-  }, [message, messageRepeat]);
   const [highlightUnassigned, setHighlightUnassigned] = useState(false);
   const [historyDepth, setHistoryDepth] = useState(0);
   const [customLabel, setCustomLabel] = useState("");
@@ -661,15 +649,15 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
   const undoMeaning = useCallback(() => {
     if (onUndoSaved) {
       // Ctrl+Z follows the undo button: nothing is sent when the server has nothing to undo.
-      if (!canUndoSavedRef.current) { setMessage("取り消せる変更がありません。"); return; }
+      if (!canUndoSavedRef.current) return;
       if (dirtyRef.current || operationLockRef.current || interactionRef.current.text || interactionRef.current.composing) {
-        setMessage("未保存の入力を先に終了してください。"); return;
+        return;
       }
       operationLockRef.current = true; setSaving(true);
       void onUndoSaved().then(saved => {
         const normalized = normalizeLayout(saved);
         setLayoutSystem(normalized); setBaselineSignature(layoutSignature(normalized));
-        setSaveError(null); reportError("undo", null); setMessage("直前の変更を取り消しました。");
+        setSaveError(null); reportError("undo", null);
       }).catch(error => {
         setSaveError(error instanceof Error ? error.message : "取り消し結果を確認してください。");
         reportError("undo", failureText("変更を取り消せませんでした。", error));
@@ -679,7 +667,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     }
     const previous = relationHistory.current.pop();
     if (!previous) {
-      setMessage("戻せる意味づけはありません。");
       return;
     }
     setLayout((current) => {
@@ -692,7 +679,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       allowCrossAxisLabels: previous.allowCrossAxisLabels,
     }; });
     setHistoryDepth(relationHistory.current.length);
-    setMessage("直前の意味づけを元に戻しました。");
   }, [onUndoSaved, reportError]);
 
   useEffect(() => {
@@ -788,7 +774,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     }
     if (highlightUnassigned && unassignedMeaningCount === 0) {
       setHighlightUnassigned(false);
-      setMessage("読み取る内容が未設定の記入欄はありません。");
     }
   }, [highlightUnassigned, unassignedMeaningCount, workflowStep]);
   const displayCells = useMemo(() => pageDisplayCells(layout, pageView), [layout, pageView]);
@@ -848,7 +833,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     setDraft(null); setLinkPoint(null); setEraserTrail([]);
     setVirtualHeadingEditor(null); virtualHeadingId.current = null;
     setMode(current => current === "virtual-group" ? "select" : current);
-    setMessage(null);
   }, [pageView?.page, pageView?.range]);
   useEffect(() => {
     if (!focusRequest || handledFocusRequestIdRef.current === focusRequest.requestId) return;
@@ -1175,7 +1159,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       .map(identityFieldFor);
     if (additions.length === 0) return;
     commitIdentityFields([...documentIdentityFields, ...additions]);
-    setMessage(`おすすめの欄（${additions.map((field) => field.label).join("・")}）を確認する欄に追加しました。`);
   };
   const toggleIdentityCandidate = (candidate: (typeof identityCandidates)[number]) => {
     const existing = selectedIdentityByPath.get(candidate.targetPath);
@@ -1188,9 +1171,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       const selectedCandidate = identityCandidates.find((item) => item.targetPath === field.targetPath);
       return selectedCandidate ? [selectedCandidate.cell.id] : [];
     })));
-    setMessage(existing
-      ? `「${candidate.label}」を確認する欄から外しました。`
-      : `「${candidate.label}」を確認する欄に追加しました。`);
   };
   useEffect(() => {
     const configured = documentIdentityFields.flatMap((field) => (
@@ -1307,9 +1287,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     operationLockRef.current = true;
     setBusy(true);
     setDetecting(true);
-    setMessage(detectLabel === "枠を再検出"
-      ? "帳票の枠を再検出しています…"
-      : "原本を変更せず、XLSXのセル構造を復元しています…");
     try {
       const detected = await onDetect();
       const normalized = normalizeLayout(detected);
@@ -1320,11 +1297,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       relationHistory.current = [];
       setHistoryDepth(0);
       reportError("detect", null);
-      setMessage(detectLabel === "枠を再検出"
-        ? `${detected.cells.length}個の枠を検出しました。種類と項目名の文字候補を確認してください。`
-        : `${detected.cells.length}個のExcelセルを復元しました。原本XLSXは変更していません。`);
     } catch (error) {
-      setMessage(null);
       reportError("detect", failureText(`「${detectLabel}」を完了できませんでした。`, error));
     } finally {
       setDetecting(false);
@@ -1340,28 +1313,17 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
         && !ocrProtectedLabelIds.has(cell.id),
     ).length;
     if (labelCount === 0) {
-      setMessage("文字候補を取得する未設定の項目名がありません。読み取る内容や繰り返し部分を設定済みの項目名は対象から除外されます。");
       return;
     }
     operationLockRef.current = true;
     setBusy(true);
     setRecognizingLabels(true);
-    setMessage(`${labelCount}個の項目名から文字候補を取得しています…`);
     try {
       const recognized = normalizeLayout(await onRecognizeLabels(layout));
       setLayout(recognized);
       setSelectedPath("");
-      const recognizedCount = recognized.cells.filter(
-        (cell) => (cell.role === "label" || cell.role === "parent_label")
-          && !ocrProtectedLabelIds.has(cell.id)
-          && cell.text.trim().length > 0,
-      ).length;
       reportError("label-ocr", null);
-      setMessage(
-        `${labelCount}個の項目名を確認し、${recognizedCount}個に文字候補を反映しました。未認識の文字は右側で修正できます。`,
-      );
     } catch (error) {
-      setMessage(null);
       reportError("label-ocr", failureText("項目名の文字候補を取得できませんでした。", error));
     } finally {
       setRecognizingLabels(false);
@@ -1392,8 +1354,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
         : reconcileSaved ? reconcileSaved(current, layout, saved) : current);
       setBaselineSignature(layoutSignature(saved));
       reportError("save", null);
-      // An automatic save leaves the current notice (e.g. what was just painted) in place.
-      if (!automatic) setMessage(`テンプレートへ${saved.cells.length}個の枠を保存しました。`);
       // The draft effect clears browser storage only when the current edit,
       // rather than merely this request's snapshot, has been persisted.
       return true;
@@ -1450,7 +1410,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     relationHistory.current = [];
     setHistoryDepth(0);
     lastAutoSaveAttemptSignatureRef.current = null;
-    setMessage("未保存のレイアウト変更を破棄しました。");
     return true;
   }, [disabled, saveError, flushRequested, initialLayout]);
   const acceptAssistantSaved = useCallback((saved: LayoutDefinition, discardDraft: boolean) => {
@@ -1493,7 +1452,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     // both sides in the same form without changing the live manual draft.
     if (!matchesAnalysisDraft(input)) return false;
     beginAssistant(); setLayoutSystem(normalizeLayout(merged));
-    setMessage(action === "undo" ? "AI反映を戻しました。まだ保存していません。" : "AI案を下書きに反映しました。確認して保存してください。");
     return true;
   }, [matchesAnalysisDraft, beginAssistant, setLayoutSystem]);
   const readAnalysisPriority = useCallback(() => {
@@ -2154,9 +2112,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     return { start, resolvedEnd, axis, visibleInputs: nearby.ambiguous ? [] : visibleInputs,
       snapped: Boolean(nearby.cell), ambiguous: nearby.ambiguous };
   }
-  const draggingLabel = linkLabelId.current ? displayCellById.get(linkLabelId.current) : undefined;
-  const wirePreview = mode === "link" && linkPoint && draggingLabel
-    ? meaningDragSelection(draggingLabel, linkPoint) : null;
   const virtualHeadingRectAt = (location: Point): Rect => {
     const width = Math.min(140, displayWidth);
     const height = Math.min(32, displayHeight);
@@ -2169,7 +2124,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
   };
   const beginVirtualHeading = (location: Point) => {
     setVirtualHeadingEditor({ id: null, rect: virtualHeadingRectAt(location), value: "" });
-    setMessage(null);
   };
   const beginVirtualHeadingRename = (cell: LayoutCell) => {
     setSelectedId(cell.id);
@@ -2180,7 +2134,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       rect: { x: cell.x, y: cell.y, width: cell.width, height: cell.height },
       value: cell.text,
     });
-    setMessage(null);
   };
   const commitVirtualHeadingEditor = () => {
     if (!virtualHeadingEditor) return;
@@ -2214,17 +2167,15 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     setSelectedId(id);
     setSelectedIds(new Set([id]));
     setMode("virtual-group");
-    setMessage(null);
   };
   const finishPolygon = () => {
     const cell = polygonCell(polygonPoints, `manual_${crypto.randomUUID()}`);
     if (!cell) {
-      setMessage("重複・自己交差のない3頂点以上の多角形を作成してください。");
       return;
     }
     setLayout(current => ({ ...current, cells: [...current.cells, cell] }));
     setSelectedId(cell.id); setSelectedIds(new Set([cell.id]));
-    setPolygonPoints([]); setMessage(null);
+    setPolygonPoints([]);
   };
   const moveEditableCell = (current: LayoutDefinition, id: string, dx: number, dy: number) => (
     pageView ? movePageHeading(current, pageView, id, dx, dy) : moveLayoutCell(current, id, dx, dy)
@@ -2470,15 +2421,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     const kept = force ? [] : changing.filter(cell => !cell.virtual && !split.includes(cell) && losesMeaning(cell, role));
     const targets = changing.filter(cell => !virtual.includes(cell) && !split.includes(cell) && !kept.includes(cell)).map(cell => cell.id);
     if (targets.length) setRoles(targets, role, role === "mark" ? "selection" : undefined);
-    const notes = [
-      targets.length ? `${targets.length}枠を「${PAINT_ROLE_LABEL[role]}」にしました。` : "",
-      kept.length ? `意味を付けた${kept.length}枠は変更しませんでした（Altを押しながらで上書き）。` : "",
-      virtual.length ? `仮想見出し${virtual.length}枠は見出しのままにしました。` : "",
-      split.length ? `分割した記入欄${split.length}枠は変更しませんでした（分割を解除してから変更してください）。` : "",
-    ].filter(Boolean);
-    if (!notes.length && cells.length) notes.push(`選んだ枠はすでに「${PAINT_ROLE_LABEL[role]}」です。`);
-    // The same notice twice in a row is shown again.
-    if (notes.length) { setMessage(notes.join(" ")); setMessageRepeat(count => count + 1); }
   };
   /** Any other tool ends drawing, so the next click does not add another box. */
   const leaveDraw = () => {
@@ -2510,7 +2452,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     const idSet = new Set(ids);
     if (idSet.size === 0) return;
     if (role !== "parent_label" && layout.cells.some(cell => idSet.has(cell.id) && cell.virtual)) {
-      setMessage("仮想見出しは見出しとして使用します。不要な場合は削除してください。"); return;
+      return;
     }
     facetsCallbackRef.current?.([...idSet].map(id => facetTouch(id, "role")));
     setLayout((current) => {
@@ -2686,7 +2628,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     patchCellMarkSets(restore);
     const rest = new Map([...suggestUndo].filter(([id]) => !restore.has(id)));
     setSuggestUndo(rest.size ? rest : null);
-    setMessage(`${restore.size}件の選択欄をAIで読む前に戻しました。`); setMessageRepeat(count => count + 1);
   };
   const similarOfferRef = useRef(similarOffer);
   similarOfferRef.current = similarOffer;
@@ -2718,9 +2659,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
   const applySimilarOffer = () => {
     const offer = similarOfferRef.current;
     if (!offer) return;
-    const count = applySuggestedOptions(offer.cells.filter(item => isEmptyChoiceBox(item.cellId)), true);
+    applySuggestedOptions(offer.cells.filter(item => isEmptyChoiceBox(item.cellId)), true);
     setSimilarOffer(null);
-    setMessage(`${count}件の選択欄に同じ選択肢を入れました。`); setMessageRepeat(value => value + 1);
   };
   /** Printed choices of selection boxes, read once from the template image; nothing is typed. */
   const suggestMarkOptions = async (ids: string[], hint = "") => {
@@ -2738,22 +2678,16 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       : layoutRef.current;
     if (repaired.size) patchCellMarkSets(repaired);
     setSuggestingMarkIds(current => new Set([...current, ...targets]));
-    setMessage(`AIが選択欄${targets.length}件の印字を読んでいます…`); setMessageRepeat(count => count + 1);
     try {
       const result = await onSuggestMarkOptions(sent, targets, hint);
-      const applied = applySuggestedOptions(result.cells);
+      applySuggestedOptions(result.cells);
       const rest = result.similar.flatMap(group => group.cells).filter(item => item.options.length && isEmptyChoiceBox(item.cellId));
       reportError("mark-suggest", null);
-      setMessage(applied === 0
-        ? "印刷された選択肢を読み取れませんでした。画像の上をドラッグして選択肢を囲んでください。"
-        : `${applied}件の選択欄に選択肢を入れました。右側で確認してください。`);
-      setMessageRepeat(count => count + 1);
       setSimilarOffer(rest.length ? { cellIds: new Set(targets), cells: rest } : null);
       if (rest.length) showToast({ tone: "info", title: `同じ選択肢の欄があと${rest.length}件あります`, message: "同じ選択肢を設定しますか？",
         duration: 60000, actionLabel: `${rest.length}件に設定`, onAction: applySimilarOffer });
     } catch (error) {
-      setMessage(null);
-      reportError("mark-suggest", failureText("AIで選択肢を読めませんでした。", error)); setMessageRepeat(count => count + 1);
+      reportError("mark-suggest", failureText("AIで選択肢を読めませんでした。", error));
     } finally {
       setSuggestingMarkIds(current => { const next = new Set(current); targets.forEach(id => next.delete(id)); return next; });
     }
@@ -2921,7 +2855,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     });
     setSelectedId(parentCellId);
     setSelectedIds(new Set([parentCellId]));
-    setMessage(null);
     showToast({
       tone: "success",
       title: copiedMerge ? "結合パターンを貼り付けました" : "セルを結合しました",
@@ -2964,7 +2897,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     const restoredId = restoredCells[0]?.id ?? null;
     setSelectedId(restoredId);
     setSelectedIds(restoredId ? new Set([restoredId]) : new Set());
-    setMessage(null);
     showToast({ tone: "success", title: "セルの結合を解除しました" });
   };
   useEffect(() => {
@@ -3102,7 +3034,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
   const assignSelectedInputDirectly = (requestedPath = selectedPath) => {
     if (!selected || selected.role !== "input" || !requestedPath) return;
     if (!targetByPath.has(requestedPath)) {
-      setMessage("保存先を選択してください。");
       return;
     }
     const duplicateEntry = layout.relations.some(relation => relation.targetPath === requestedPath && relation.inputCellId !== selected.id)
@@ -3134,9 +3065,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
             },
           ],
     }));
-    setMessage(
-      `「${cellName(selected)}」を「${targetByPath.get(requestedPath)?.label ?? "読み取る内容"}」として設定しました。`,
-    );
   };
   const addCustomTarget = () => {
     const label = customLabel.trim();
@@ -3147,12 +3075,10 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       if (selected?.role === "input") assignSelectedInputDirectly(existing.paths[0]);
       setCustomLabel("");
       setCustomTargetPlacement(null);
-      setMessage(`「${existing.label}」は保存する項目に登録済みです。`);
       return;
     }
     const generated = createAutoLabelPoolEntry(label, availableTargets, "exact");
     if (!generated) {
-      setMessage("保存する項目を追加できませんでした。項目名を確認してください。");
       return;
     }
     const entry: LayoutLabelPoolEntry = {
@@ -3189,9 +3115,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     setSelectedPath(entry.targetPath);
     setCustomLabel("");
     setCustomTargetPlacement(null);
-    setMessage(selected?.role === "input"
-      ? `「${label}」を保存する項目へ追加し、選択中の記入欄へ設定しました。`
-      : `「${label}」を保存する項目へ追加しました。`);
   };
   const customTargetAddition = (
     placement: "sidebar" | "catalog",
@@ -3258,10 +3181,9 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     const label = displayCellById.get(labelId);
     if (!label) return;
     const { axis, visibleInputs, ambiguous } = meaningDragSelection(label, end);
-    if (ambiguous) { setMessage("接続先が近接しています。つなぐ欄の中で離してください。"); return; }
+    if (ambiguous) return;
     const inputs = visibleInputs.map(cell => cellById.get(cell.id)!);
     if (inputs.length === 0) {
-      setMessage("スライド経路に手書き文字欄がありません。記入欄を通過するようにドラッグしてください。");
       return;
     }
     const linkedRelations = layout.relations.filter(relation => relation.labelCellIds.includes(label.id));
@@ -3334,17 +3256,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       )
       : requestedTargetPaths;
     if (!targetPaths) {
-      const requestedTargetConflict = requestedTargetPaths?.some((path) => (
-        layout.relations.some((relation) => (
-          relation.targetPath === path
-          && !inputs.some((input) => input.id === relation.inputCellId)
-        ))
-      ));
-      setMessage(requestedTargetConflict
-        ? "選択した保存先は別の記入欄で使用中です。別の保存項目を選択してください。"
-        : inputs.length > 1
-          ? "複数欄の意味づけでは、保存項目の選択を解除すると、項目名から各欄の保存先を自動作成します。"
-          : "保存先を決められませんでした。保存する情報を選択してから、もう一度接続してください。");
       return;
     }
     rememberRelations(layout.relations);
@@ -3404,9 +3315,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     setSelectedId(inputs[0].id);
     setSelectedIds(new Set(inputs.map((input) => input.id)));
     setSelectedPath("");
-    setMessage(writeInMarks.length
-      ? `「${labelName || "その他"}」の記入欄を別の保存項目にしました。${writeInMarks.some(cell => cell.markSets?.some(set => set.recognitionMode === "checklist")) ? "記入があればチェック欄も選択済みとして扱います。" : ""}`
-      : null);
   };
 
   const createRecordsFromColumnLabels = (labelIds: string[]) => {
@@ -3415,7 +3323,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       .map((labelId) => cellById.get(labelId))
       .filter((cell): cell is LayoutCell => Boolean(cell));
     if (!rows || labels.length !== labelIds.length) {
-      setMessage("選択した列の一部に読み取る内容が設定されていないか、列ごとの行数が一致しません。ステップ2の縦方向の意味づけを確認してください。");
       return;
     }
     const selectedSection = recordSectionById.get(selectedRecordSectionId);
@@ -3513,13 +3420,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     setSelectedRecordSectionId(section.id);
     setSelectedId(labelIds[0] ?? null);
     setSelectedIds(new Set(labelIds));
-    const labelNames = labels.map((label) => labelCellName(label) || "名称未設定").join(" / ");
-    setMessage(
-      `${labelNames}を「${recordSectionDisplayName(nextSection)}」の列として指定し、${groups.length}行・`
-      + `${groups.reduce((total, group) => total + group.inputCellIds.length, 0)}個の記入欄を自動編成しました。`
-      + "上からの順番で各行を編成します。"
-      + `帳票上の見出しはなくても保存できます。`,
-    );
   };
 
   const finishRecordLabelBand = (end: Point) => {
@@ -3538,7 +3438,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       displayCells.filter((cell) => cell.role === "label"),
     );
     if (labels.length < 2) {
-      setMessage("レコード作成では、最初の列ラベルから最後の列ラベルまで横方向にドラッグし、2個以上をまとめて選択してください。");
       return;
     }
     createRecordsFromColumnLabels(labels.map((label) => label.id));
@@ -3574,11 +3473,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
         rememberRelations(layout.relations);
         setLayout({ ...next, recordStructureVerified: recordStructureIsLinked(next.recordSections ?? [], next.recordGroups ?? []) });
         setSelectedRecordSectionId(section.id);
-        const headingName = heading ? labelCellName(heading) : "";
-        setMessage(headingName
-          ? `「${headingName}」を繰り返し部分の見出しにしました。結果ではこの名前で表示します。`
-          : "繰り返し部分の見出しにしました。見出しに文字がないため、見出しを選んで名前を入力してください。");
-      } catch (error) { setMessage((error as Error).message); }
+      } catch { /* The layout stays as it was. */ }
       return;
     }
     if (headingChild && headingParent && (
@@ -3602,10 +3497,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
           };
         }
         rememberRelations(layout.relations); setLayout(next);
-        setMessage(namesField
-          ? `「${headingName}」を見出しにし、この記入欄を「${headingName}」として読み取ります。`
-          : `${cellName(headingParent)} → ${cellName(headingChild)} に接続しました。`);
-      } catch (error) { setMessage((error as Error).message); }
+      } catch { /* The layout stays as it was. */ }
       return;
     }
     if (mode === "parent" && showMeaningStep) {
@@ -3616,7 +3508,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
         && pointInCell(end, cell)
       ));
       if (!parentLabel || !childLabel) {
-        setMessage("親項目の見出しから、意味づけ済みの子項目名まで線を引いてください。");
         return;
       }
       const scoped = attachParentLabelToMeaningRelations(
@@ -3625,7 +3516,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
         childLabel,
       );
       if (!scoped) {
-        setMessage(`先に「${cellName(childLabel)}」から記入欄への意味づけを行ってください。`);
         return;
       }
       rememberRelations(layout.relations);
@@ -3653,13 +3543,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       setSelectedId(firstInputId);
       setSelectedIds(firstInputId ? new Set([firstInputId]) : new Set());
       setSelectedPath(scoped.entries[0]?.targetPath ?? "");
-      setMessage(
-        `${cellName(parentLabel)} > ${cellName(childLabel)}`
-        + "として親項目を設定しました。",
-      );
       return;
     }
-    setMessage("見出しから、接続先の見出し・項目名・繰り返し部分へ線を引いてください。");
   };
 
   const roleCounts = {
@@ -3732,12 +3617,10 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     setMode("select");
     setHighlightUnassigned(true);
     focusMeaningCell(visibleUnassignedCells[nextIndex]);
-    setMessage(`未設定の記入欄 ${nextIndex + 1}/${visibleUnassignedCells.length}を選択しました。保存する情報を指定してください。`);
   };
   const toggleUnassignedHighlight = () => {
     if (highlightUnassigned) {
       setHighlightUnassigned(false);
-      setMessage("未設定の記入欄の強調表示を解除しました。");
       return;
     }
     const firstUnassigned = displayCells.find(
@@ -3746,9 +3629,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     if (!firstUnassigned) return;
     setHighlightUnassigned(true);
     focusMeaningCell(firstUnassigned);
-    setMessage(
-      `読み取る内容が未設定の記入欄を${unassignedMeaningCount}件強調しています。`,
-    );
   };
   const notices = useMemo(() => {
     const list: LayoutEditorNotice[] = [];
@@ -4107,20 +3987,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       </div>
       </FloatingTools>
 
-      {/* Floats over the page so a message never pushes the preview down. */}
-      <div className="layout-status-slot" aria-live="polite" aria-atomic="true">
-        {wirePreview && <p className="layout-wire-hint">
-          <FiLink aria-hidden="true" />{wirePreview.ambiguous ? "接続先が近接しています · つなぐ欄の中へ移動"
-            : wirePreview.visibleInputs.length
-              ? `${wirePreview.visibleInputs.length}欄に接続${wirePreview.snapped ? "（枠に合わせました）" : ""} · 離して反映 / Escで取消`
-              : "接続する記入欄までドラッグ · Escで取消"}
-        </p>}
-        {message && workflowStep && !wirePreview && message !== hiddenMessage && <p className="layout-status">
-          <span>{message}</span>
-          <button type="button" className="layout-status-close" aria-label="閉じる" onClick={() => setHiddenMessage(message)}><FiX aria-hidden="true" /></button>
-        </p>}
-      </div>
-
       <div className="layout-workbench">
         <div className="mapping-preview-shell">
           <div
@@ -4146,7 +4012,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
               if (mode !== "paint") return;
               event.preventDefault();
               const hit = cellAt(point(event));
-              if (hit) { setPaintRole(paintRoleOf(hit)); setMessage(`「${PAINT_ROLE_LABEL[paintRoleOf(hit)]}」で塗ります。`); }
+              if (hit) setPaintRole(paintRoleOf(hit));
             }}
             onPointerEnter={(event) => queueMagnifier(event.clientX, event.clientY)}
             onPointerLeave={() => {
@@ -4160,7 +4026,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
               const hit = cellAt(point(event));
               const candidate = hit ? identityCandidateByCellId.get(hit.id) : null;
               if (!candidate) {
-                setMessage("この枠は書類を見分ける欄には使用できません。単独の文字項目を選択してください。");
                 return;
               }
               setSelectedId(candidate.cell.id);
@@ -4225,7 +4090,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
               }
               if (mode === "virtual-group") {
                 if (hit?.id !== virtualHeadingId.current) {
-                  setMessage("仮想見出しのアイコンからドラッグを開始してください。"); return;
+                  return;
                 }
                 event.currentTarget.setPointerCapture?.(event.pointerId);
                 dragStart.current = location; setDraft({ ...location, width: 0, height: 0 }); return;
@@ -4288,11 +4153,9 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                   setSelectedRecordSectionId(recordSectionHit.id);
                   setSelectedId(recordLabelIds[0] ?? null);
                   setSelectedIds(new Set(recordLabelIds));
-                  setMessage("繰り返し部分を選択しました。セル単位で選択するには対象セルをダブルクリックしてください。");
                   return;
                 }
                 if (!hit || hit.role !== "label") {
-                  setMessage("レコード作成では、最初の列ラベルから最後の列ラベルまで横方向にドラッグしてください。");
                   return;
                 }
                 event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -4306,13 +4169,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                   && pointInCell(location, cell)
                 ));
                 if (!labelHit) {
-                  setMessage(
-                    mode === "parent" || mode === "record-parent"
-                      ? mode === "parent"
-                        ? "親項目の接続は、親となる見出しセルからドラッグを開始してください。"
-                        : "親ラベル接続はラベルセルからドラッグを開始してください。"
-                      : "意味づけはラベルセルからドラッグを開始してください。",
-                  );
                   return;
                 }
                 event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -4320,7 +4176,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                 if (mode === "link") {
                   wirePointer.current = { clientX: event.clientX, clientY: event.clientY };
                   wireOrigin.current = wirePointer.current;
-                  setWireHoverId(labelHit.id); setMessage(null);
+                  setWireHoverId(labelHit.id);
                 }
                 setLinkPoint(location);
                 return;
@@ -4416,18 +4272,17 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                 const area = rectFrom(dragStart.current, location);
                 dragStart.current = null; setDraft(null);
                 const children = enclosedHeadingChildren({ ...layout, cells: displayCells }, area);
-                if (!children.length) { setMessage("範囲内に項目名・記入欄・選択欄がありません。"); return; }
+                if (!children.length) return;
                 try {
                   const next = attachHeading(layout, virtualHeadingId.current, children);
                   rememberRelations(layout.relations); setLayout(next);
-                  setMode("select"); setMessage(`${children.length}個の項目を仮想見出しへ接続しました。`);
-                } catch (error) { setMessage((error as Error).message); }
+                  setMode("select");
+                } catch { /* The layout stays as it was. */ }
                 return;
               }
               if (mode === "erase") {
                 eraserPathRef.current = null;
                 setEraserTrail([]);
-                setMessage("なぞった範囲の意味づけ・繰り返し部分のリンクを削除しました。");
                 return;
               }
               if (mode === "link") {
@@ -4474,11 +4329,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                     else ids.add(hit.id);
                     setSelectedIds(ids);
                     setSelectedId(ids.has(hit.id) ? hit.id : ids.values().next().value ?? null);
-                    setMessage(ids.size > 1
-                      ? null
-                      : ids.size === 1
-                        ? "1 個のセルを選択しています。Ctrlを押しながら別のセルを追加できます。"
-                        : "セルの選択を解除しました。");
                   } else {
                     setSelectedId(hit.id);
                     setSelectedIds(new Set([hit.id]));
@@ -4491,9 +4341,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                   : new Set(ids);
                 setSelectedId(ids[0] ?? (additive ? selectedId : null));
                 setSelectedIds(nextIds);
-                setMessage(nextIds.size > 0
-                  ? null
-                  : "選択範囲にセルはありません。変更したいセルを囲むようにドラッグしてください。");
                 return;
               }
               if (mode !== "draw" || drawShape !== "rectangle" || !dragStart.current) return;
@@ -4539,7 +4386,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
               setSelectedRecordSectionId(recordSectionHit.id);
               setSelectedId(hit.id);
               setSelectedIds(new Set([hit.id]));
-              setMessage("繰り返し部分のセルを1つ選択しました。");
             }}
             onPointerCancel={() => {
               wirePointer.current = null; wireOrigin.current = null; setWireHoverId(null);
@@ -4698,7 +4544,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
             <button type="button" className="secondary compact meaning-direct" onClick={() => setMode("select")}><FiEdit3 aria-hidden="true" />保存先を直接指定</button>
           )}
           {showMeaningStep && selectedMarkCells.length > 1 && (
-            <MarkBulkEditor cells={selectedMarkCells} onApply={(updates, note) => { patchCellMarkSets(updates); setMessage(note); setMessageRepeat(count => count + 1); }}
+            <MarkBulkEditor cells={selectedMarkCells} onApply={(updates) => patchCellMarkSets(updates)}
               onSuggest={onSuggestMarkOptions ? (ids, hint) => void suggestMarkOptions(ids, hint) : undefined}
               suggesting={selectedMarkCells.some(cell => suggestingMarkIds.has(cell.id))}
               onUndoSuggest={selectedMarkCells.some(cell => suggestUndo?.has(cell.id)) ? () => undoSuggestion(selectedMarkCells.map(cell => cell.id)) : undefined}
@@ -4795,10 +4641,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                     onChange={(event) => renameLabelCell(selected, event.target.value)}
                     onBlur={() => {
                       if (findLabelPoolMatch(selected.text, labelPoolEntries)) return;
-                      const entry = ensureAutoLabelPoolEntry(selected.text);
-                      if (entry) {
-                        setMessage(`未登録ラベル「${entry.label}」を候補プールへ自動追加しました。`);
-                      }
+                      ensureAutoLabelPoolEntry(selected.text);
                     }}
                   />
                 </label>
@@ -5064,7 +4907,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                       assignSelectedInputDirectly(targetPath);
                       return;
                     }
-                    setMessage("先にプレビュー上の記入欄を選択してください。");
                   }}
                 >
                   <span>{entry.label}</span>
@@ -5135,7 +4977,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                 recordStructureVerified: false,
               }));
               setSelectedRecordSectionId(section.id);
-              setMessage(`${recordSectionDisplayName(section)}を作成しました。次に「繰り返し部分をまとめる」で、表に含める列ラベルを横方向に横断してください。`);
             }}
           >
             繰り返し表を追加
@@ -5221,9 +5062,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                         }))}
                         onBlur={(event) => {
                           const displayName = event.target.value.trim();
-                          if (!displayName) {
-                            setMessage("名前を付ける場合は空欄にできません。名前を入力するか「名前を付けない」を選択してください。");
-                          }
                           setLayout((current) => ({
                             ...current,
                             recordSections: (current.recordSections ?? []).map((item) => (
@@ -5432,7 +5270,6 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
           ? "保存していないレイアウト変更があります。"
           : "検出内容を確認し、意味づけを保存してください。"}
       </p>}
-      {message && !workflowStep && <p className="layout-status" aria-live="polite">{message}</p>}
       {(!workflowStep || dirty) && <button
         type="button"
         className="primary layout-save"

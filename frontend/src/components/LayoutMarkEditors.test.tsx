@@ -79,9 +79,8 @@ it("shows mixed settings in the bulk editor and makes them all the same on a cli
   expect(toggle).toBePartiallyChecked();
   fireEvent.click(toggle);
 
-  const [updates, note] = onApply.mock.calls[0];
+  const [updates] = onApply.mock.calls[0];
   expect([...updates.values()].map((sets: LayoutMarkSet[]) => sets[0].selectionMode)).toEqual(["multiple", "multiple"]);
-  expect(note).toBe("選択欄2件の複数選択を可能にしました。");
 });
 
 it("clears the multiple setting for every selected box", () => {

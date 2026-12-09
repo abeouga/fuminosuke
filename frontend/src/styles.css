@@ -264,9 +264,6 @@ button,.primary,.secondary,.ghost,.danger-button,a.button-link{
 .layout-magnifier-control:focus-within{border-color:#2468a2;box-shadow:0 0 0 2px #2468a21c}
 .compact-check{display:flex;align-items:center;gap:5px;margin-left:auto;font-size:11px}
 .command-hint{margin-left:auto;color:#52616d;font-size:10px}
-.layout-status-slot{height:58px;min-height:58px;overflow:hidden}
-.layout-status-slot:empty{visibility:hidden}
-.layout-status-slot .layout-status{box-sizing:border-box;height:100%;overflow:auto}
 .layout-workbench{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:8px;align-items:start}
 .mapping-preview-shell{position:relative;min-width:0}
 .layout-workbench .mapping-canvas-wrap{position:relative;max-height:78vh}
