@@ -270,7 +270,7 @@ button,.primary,.secondary,.ghost,.danger-button,a.button-link{
 .layout-workbench{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:8px;align-items:start}
 .mapping-preview-shell{position:relative;min-width:0}
 .layout-workbench .mapping-canvas-wrap{position:relative;max-height:78vh}
-.layout-canvas-stage{position:relative;width:100%}
+.layout-canvas-stage{position:relative;width:100%;margin-inline:auto}
 .layout-warning-cell-highlight{position:absolute;z-index:6;box-sizing:border-box;border:4px solid #f59e0b;background:#fbbf2438;box-shadow:0 0 0 3px #fff,0 0 0 7px #b45309;pointer-events:none;animation:mark-warning-focus-pulse .9s ease-in-out 3}
 .virtual-heading-inline-input{position:absolute;z-index:7;box-sizing:border-box;min-width:0;color:#68166e;padding:0 5px;font:700 12px/1.2 sans-serif;outline:none;caret-color:#68166e}
 .virtual-heading-inline-input.creating-new{border:2px solid #16805d;border-radius:2px;background:#fff;box-shadow:0 0 0 2px #fff8,0 3px 10px #0f513d42}

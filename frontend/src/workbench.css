@@ -155,6 +155,12 @@
 .layout-display-settings[open], .layout-secondary-tools[open] { flex-basis: 100%; }
 .layout-secondary-content { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 4px 4px; }
 .layout-display-content { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 8px 4px; }
+/* Zoom of the form image: on its own row at the top of the secondary tools. */
+.layout-preview-zoom { display: flex; flex: 1 0 100%; align-items: center; gap: 4px; }
+.layout-commandbar .layout-preview-zoom button,
+.layout-floating-tools .layout-commandbar .layout-preview-zoom button { width: auto; min-width: 32px; justify-content: center; }
+.layout-commandbar .layout-preview-zoom .layout-preview-zoom-fit { margin-left: 4px; }
+.layout-preview-zoom-value { min-width: 44px; color: #314c60; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
 .ux-shell .layout-display-content .ocr-alignment-switch { margin: 0; }
 .ux-shell .layout-display-content .layout-magnifier-control { flex-wrap: wrap; height: auto; min-width: 0; }
 .ux-shell .layout-status-slot { height: auto; min-height: 0; max-height: 58px; }

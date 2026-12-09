@@ -21,7 +21,17 @@ import {
 import type { CSSProperties, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useCornerPin } from "./useCornerPin";
-import { FiCheckSquare, FiChevronLeft, FiChevronRight, FiArrowRight, FiCornerDownRight, FiEdit3, FiEye, FiGrid, FiLayers, FiLink, FiMousePointer, FiMove, FiPlusSquare, FiRotateCcw, FiSearch, FiSettings, FiTag, FiType, FiX } from "react-icons/fi";
+import { FiCheckSquare, FiChevronLeft, FiChevronRight, FiArrowRight, FiCornerDownRight, FiEdit3, FiEye, FiGrid, FiLayers, FiLink, FiMousePointer, FiMove, FiPlusSquare, FiRotateCcw, FiSearch, FiSettings, FiTag, FiType, FiX, FiZoomIn, FiZoomOut } from "react-icons/fi";
+import {
+  PREVIEW_ZOOM_FIT_WIDTH,
+  PREVIEW_ZOOM_MAX,
+  PREVIEW_ZOOM_MIN,
+  formatPreviewZoom,
+  readScrollViewport,
+  scrollToCenterFraction,
+  stepPreviewZoom,
+  visibleCenterFraction,
+} from "./layoutPreviewZoom";
 import type {
   DocumentIdentity,
   DocumentNameRule,
@@ -419,6 +429,10 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
   const [magnifierEnabled, setMagnifierEnabled] = useState(false);
   const [magnifierScale, setMagnifierScale] = useState(DEFAULT_MAGNIFIER_SCALE);
   const [magnifierSize, setMagnifierSize] = useState(DEFAULT_MAGNIFIER_SIZE);
+  // Display size of the form image; 1 fits the preview width. Only the CSS width changes.
+  const [previewZoom, setPreviewZoom] = useState(PREVIEW_ZOOM_FIT_WIDTH);
+  // The part of the page in the middle of the view, kept there when the zoom changes.
+  const previewZoomAnchorRef = useRef<{ x: number; y: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const errorCallbackRef = useRef(onErrorChange);
   errorCallbackRef.current = onErrorChange;
@@ -580,6 +594,30 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     }
   }, [drawMagnifier, hideMagnifier, magnifierEnabled, magnifierScale, magnifierSize]);
   useEffect(() => () => hideMagnifier(), [hideMagnifier]);
+
+  const changePreviewZoom = (next: number) => {
+    const zoom = Math.max(PREVIEW_ZOOM_MIN, Math.min(PREVIEW_ZOOM_MAX, next));
+    if (zoom === previewZoom) return;
+    const wrapper = canvasWrapRef.current;
+    const canvas = canvasRef.current;
+    previewZoomAnchorRef.current = wrapper && canvas
+      ? visibleCenterFraction(readScrollViewport(wrapper), canvas.getBoundingClientRect())
+      : null;
+    magnifierPointerRef.current = null;
+    hideMagnifier();
+    setPreviewZoom(zoom);
+  };
+  // After the new size is laid out, scroll so the same part of the page stays in the middle.
+  useLayoutEffect(() => {
+    const anchor = previewZoomAnchorRef.current;
+    previewZoomAnchorRef.current = null;
+    const wrapper = canvasWrapRef.current;
+    const canvas = canvasRef.current;
+    if (!anchor || !wrapper || !canvas) return;
+    const target = scrollToCenterFraction(readScrollViewport(wrapper), canvas.getBoundingClientRect(), anchor);
+    wrapper.scrollLeft = target.left;
+    wrapper.scrollTop = target.top;
+  }, [previewZoom]);
 
   const rememberRelations = (relations: LayoutRelation[]) => {
     relationHistory.current.push({ relations: relations.map((relation) => ({
@@ -836,11 +874,11 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     const behavior: ScrollBehavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
       ? "auto"
       : "smooth";
-    const scaleX = (canvas.clientWidth || canvas.width) / Math.max(1, displayWidth);
-    const scaleY = (canvas.clientHeight || canvas.height) / Math.max(1, displayHeight);
     canvasWrap.scrollTo?.({
-      left: Math.max(0, (target.x + target.width / 2) * scaleX - canvasWrap.clientWidth / 2),
-      top: Math.max(0, (target.y + target.height / 2) * scaleY - canvasWrap.clientHeight / 2),
+      ...scrollToCenterFraction(readScrollViewport(canvasWrap), canvas.getBoundingClientRect(), {
+        x: (target.x + target.width / 2) / Math.max(1, displayWidth),
+        y: (target.y + target.height / 2) / Math.max(1, displayHeight),
+      }),
       behavior,
     });
     focusTarget.focus({ preventScroll: true });
@@ -2023,6 +2061,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     highlightUnassigned,
     unassignedMeaningIds,
     workflowStep,
+    // Line widths and hit marks are drawn for the size on screen.
+    previewZoom,
   ]);
   useEffect(() => {
     const image = new Image();
@@ -3647,10 +3687,12 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       const wrapper = canvasWrapRef.current;
       const canvas = canvasRef.current;
       if (!wrapper || !canvas) return;
-      const renderedWidth = canvas.getBoundingClientRect().width;
-      const scale = renderedWidth > 0 ? renderedWidth / displayWidth : 1;
-      wrapper.scrollLeft = Math.max(0, (cell.x + cell.width / 2) * scale - wrapper.clientWidth / 2);
-      wrapper.scrollTop = Math.max(0, (cell.y + cell.height / 2) * scale - wrapper.clientHeight / 2);
+      const target = scrollToCenterFraction(readScrollViewport(wrapper), canvas.getBoundingClientRect(), {
+        x: (cell.x + cell.width / 2) / Math.max(1, displayWidth),
+        y: (cell.y + cell.height / 2) / Math.max(1, displayHeight),
+      });
+      wrapper.scrollLeft = target.left;
+      wrapper.scrollTop = target.top;
       canvas.focus({ preventScroll: true });
     });
   };
@@ -3884,10 +3926,32 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
           </button>
         )}
         <span className="command-separator" />
-        {workflowStep !== "identity" && (
-          <details className="layout-secondary-tools">
-            <summary data-tip="再検出・文字候補の取得・移動・仮想見出し・消しゴム"><FiEdit3 aria-hidden="true" />補助操作{mode === "move" ? " · 移動" : mode === "virtual" ? " · 仮想見出し" : mode === "erase" ? " · 消しゴム" : ""}</summary>
-            <div className="layout-secondary-content">
+        <details className="layout-secondary-tools">
+          <summary data-tip={workflowStep === "identity"
+            ? "帳票の表示の拡大・縮小"
+            : "表示の拡大・縮小・再検出・文字候補の取得・移動・仮想見出し・消しゴム"}><FiEdit3 aria-hidden="true" />補助操作{mode === "move" ? " · 移動" : mode === "virtual" ? " · 仮想見出し" : mode === "erase" ? " · 消しゴム" : ""}</summary>
+          <div className="layout-secondary-content">
+        <div className="layout-preview-zoom" role="group" aria-label="帳票の表示の大きさ">
+          <button type="button" aria-label="縮小" data-tip="帳票の表示を小さくします。"
+            disabled={previewZoom <= PREVIEW_ZOOM_MIN}
+            onClick={() => changePreviewZoom(stepPreviewZoom(previewZoom, -1))}>
+            <FiZoomOut aria-hidden="true" />
+          </button>
+          <output className="layout-preview-zoom-value" aria-live="polite">
+            {formatPreviewZoom(previewZoom)}
+          </output>
+          <button type="button" aria-label="拡大" data-tip="帳票の表示を大きくします。"
+            disabled={previewZoom >= PREVIEW_ZOOM_MAX}
+            onClick={() => changePreviewZoom(stepPreviewZoom(previewZoom, 1))}>
+            <FiZoomIn aria-hidden="true" />
+          </button>
+          <button type="button" className="layout-preview-zoom-fit" data-tip="画面の幅に合わせた大きさ（100%）に戻します。"
+            disabled={previewZoom === PREVIEW_ZOOM_FIT_WIDTH}
+            onClick={() => changePreviewZoom(PREVIEW_ZOOM_FIT_WIDTH)}>
+            幅に合わせる
+          </button>
+        </div>
+        {workflowStep !== "identity" && <>
         {showDetectAction && (
           <button type="button" onClick={() => void detect()} disabled={busy || saving}>
             <FiGrid aria-hidden="true" />
@@ -3919,9 +3983,9 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
             setVirtualHeadingEditor(null); setMode(next);
           }} />}
         <ModeButton current={mode} mode="erase" label="消しゴム" onChange={setMode} />
-            </div>
-          </details>
-        )}
+        </>}
+          </div>
+        </details>
         <details className="layout-display-settings">
           <summary data-tip="文字の位置や拡大鏡を設定します。"><FiSettings aria-hidden="true" />表示設定</summary>
           <div className="layout-display-content">
@@ -4038,7 +4102,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
               : "mapping-canvas-wrap"}
             aria-busy={detecting}
           >
-            <div className="layout-canvas-stage">
+            <div className="layout-canvas-stage" style={{ width: `${previewZoom * 100}%` }}>
               <canvas
             id="layout-mapping-canvas"
             ref={canvasRef}
