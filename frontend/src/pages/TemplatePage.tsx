@@ -27,6 +27,7 @@ import { JobProgress } from "../components/JobProgress";
 import {
   LayoutEditor,
   type LayoutEditorFocusRequest,
+  type LayoutEditorErrorKey,
   type LayoutEditorFocusResult,
   type LayoutEditorHandle,
   type LayoutEditorMeaningState,
@@ -693,7 +694,11 @@ export function TemplatePage({
   );
 }
 
-type ReviewFeedback = { kind: "success" | "error"; text: string };
+/**
+ * A failed request of the template settings, listed in the 要対応 menu until the same request
+ * succeeds or the line is closed. A line with an action stays until the action succeeds.
+ */
+type ReviewError = { key: string; text: string; action?: { label: string; run: () => void } };
 type DecisionAction = "reject" | "reprocess" | "approve";
 type ApprovalConfirmation = { handled: boolean; version: TemplateVersion };
 
@@ -786,7 +791,18 @@ function TemplateReview({
   const [mappingFresh, setMappingFresh] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [feedback, setFeedback] = useState<ReviewFeedback | null>(null);
+  const [reviewErrors, setReviewErrors] = useState<ReviewError[]>([]);
+  // The newest failure comes first, and the same request failing again replaces its line.
+  const reportError = useCallback((key: string, text: string | null, action?: ReviewError["action"]) => {
+    setReviewErrors(current => {
+      const others = current.filter(item => item.key !== key);
+      return text ? [{ key, text, action }, ...others] : others;
+    });
+  }, []);
+  const editorErrorChange = useCallback(
+    (key: LayoutEditorErrorKey, text: string | null) => reportError(`editor:${key}`, text),
+    [reportError],
+  );
   const editingStore = useMemo(() => templateEditingStore(version.id), [version.id]);
   const editingStatus = useSyncExternalStore(editingStore.subscribe, editingStore.getSnapshot);
   const editingInteractionChange = useCallback((active: boolean) => editingStore.setInteraction(active), [editingStore]);
@@ -806,10 +822,10 @@ function TemplateReview({
         if (active) setEditingEnabled(false);
         return;
       }
-      if (active) setFeedback({ kind: "error", text: errorMessage(error, "編集機能の状態を取得できませんでした。") });
+      if (active) reportError("editing-status", errorMessage(error, "編集機能の状態を取得できませんでした。"));
     });
     return () => { active = false; };
-  }, [editingStore]);
+  }, [editingStore, reportError]);
   const [decisionBusy, setDecisionBusy] = useState<DecisionAction | null>(null);
   const [layoutWorkflowStep, setLayoutWorkflowStep] = useState<LayoutWorkflowStep>("classify");
   const [mappingWarningsExpanded, setMappingWarningsExpanded] = useState(false);
@@ -867,7 +883,7 @@ function TemplateReview({
   useEffect(() => {
     let cancelled = false;
     setLoadFailed(false);
-    setFeedback(null);
+    setReviewErrors([]);
     setLayoutMeaningState(null);
     void Promise.all([api.artifacts(jobId), api.authoring(version.id)])
       .then(([artifactResponse, authoring]) => {
@@ -884,10 +900,11 @@ function TemplateReview({
       .catch((error) => {
         if (cancelled) return;
         setLoadFailed(true);
-        setFeedback({ kind: "error", text: errorMessage(error, "設定を読み込めませんでした。") });
+        reportError("load", `テンプレート設定を最後まで読み込めませんでした。${errorMessage(error, "")}`,
+          { label: "読み込みを再試行", run: () => setLoadAttempt((current) => current + 1) });
       });
     return () => { cancelled = true; };
-  }, [jobId, loadAttempt, version.id]);
+  }, [jobId, loadAttempt, version.id, reportError]);
   const navigationRisk = (
     assistantApplying || printDirty || printBusy ||
     editorDirty
@@ -965,7 +982,7 @@ function TemplateReview({
     || (noticeKeys.has("no-meaning") && warning === "読み取りに使用できる意味づけ済みセルがありません。")
     || ((noticeKeys.has("identity") || noticeKeys.has("document-name")) && mappingWarningWorkflowStep(warning) === "identity")
   ));
-  const pendingCount = visibleMappingWarnings.length + editorNotices.length;
+  const pendingCount = reviewErrors.length + visibleMappingWarnings.length + editorNotices.length;
   // A draft made from an existing version changes a template already in use.
   const isRevision = Boolean(version.quality.forkParentVersionId);
   const effectiveLayoutVerified = layoutVerified
@@ -982,22 +999,21 @@ function TemplateReview({
     (step) => step.id === layoutWorkflowStep,
   );
   const activeLayoutStep = LAYOUT_WIZARD_STEPS[layoutWorkflowIndex] ?? LAYOUT_WIZARD_STEPS[0];
+  // Leaving is refused on the spot, like any action that cannot be done now; a failed save
+  // behind it is already listed in the 要対応 menu.
   const saveEditorBeforeLeaving = async (): Promise<boolean> => {
     if (analysisStatus.held) {
-      setFeedback({ kind: "error", text: "AI案を確認して保存するか、反映を戻して解析を終了してから移動してください。" });
+      showToast({ tone: "warning", title: "画面を移動できません", message: "AI案を確認して保存するか、反映を戻して解析を終了してから移動してください。" });
       return false;
     }
     if (printDirty || printBusy) {
-      setFeedback({ kind: "error", text: "印刷ページの変更を保存または取消してから移動してください。" });
+      showToast({ tone: "warning", title: "画面を移動できません", message: "印刷ページの変更を保存または取消してから移動してください。" });
       return false;
     }
     if (!editorDirty && !editorSaving) return true;
     const saved = await layoutEditorRef.current?.saveIfNeeded();
     if (saved) return true;
-    setFeedback({
-      kind: "error",
-      text: "編集中の内容を保存できなかったため、画面移動を中止しました。編集欄に表示されたエラー内容を確認して再度操作してください。",
-    });
+    showToast({ tone: "warning", title: "画面を移動できません", message: "編集中の内容を保存できませんでした。要対応の内容を確認してから、もう一度操作してください。" });
     return false;
   };
   const moveLayoutWorkflow = (step: LayoutWorkflowStep) => {
@@ -1146,7 +1162,7 @@ function TemplateReview({
     if (decisionLockRef.current) return false;
     decisionLockRef.current = true;
     setDecisionBusy(action);
-    setFeedback(null);
+    reportError("decision", null);
     return true;
   };
   const endDecision = () => {
@@ -1159,7 +1175,7 @@ function TemplateReview({
       await api.reject(version.id, revisionRef.current);
       onClose();
     } catch (error) {
-      setFeedback({ kind: "error", text: errorMessage(error, "変更を取り消せませんでした。") });
+      reportError("decision", errorMessage(error, "変更を取り消せませんでした。"));
     } finally {
       endDecision();
     }
@@ -1170,7 +1186,7 @@ function TemplateReview({
       const next = await api.reprocess(version.id, revisionRef.current);
       onReprocess(next.jobId);
     } catch (error) {
-      setFeedback({ kind: "error", text: errorMessage(error, "テンプレートを再生成できませんでした。") });
+      reportError("decision", errorMessage(error, "テンプレートを再生成できませんでした。"));
     } finally {
       endDecision();
     }
@@ -1180,18 +1196,20 @@ function TemplateReview({
     if (!confirmation) onClose();
     else if (!confirmation.handled) {
       setActivatedVersion(confirmation.version);
-      setFeedback({ kind: "success", text: isRevision ? "変更を反映しました。" : "テンプレートを作成しました。" });
+      showToast({ tone: "success", title: isRevision ? "変更を反映しました" : "テンプレートを作成しました" });
     }
     setApprovalPendingConfirmation(false);
+    reportError("approval-confirm", null);
   };
   const recheckApproval = async () => {
     if (!beginDecision("approve")) return;
     try { await confirmApproval(); }
     catch (error) {
-      setFeedback({ kind: "error", text: `${isRevision ? "反映" : "作成"}の要求は届きましたが、結果を確認できません。${errorMessage(error, "結果を再取得してください。")}` });
+      reportError("approval-confirm", `${isRevision ? "反映" : "作成"}の要求は届きましたが、結果を確認できません。${errorMessage(error, "結果を再取得してください。")}`, approvalRecheck);
     }
     finally { endDecision(); }
   };
+  const approvalRecheck: ReviewError["action"] = { label: "結果を再取得", run: () => { void recheckApproval(); } };
   const approveVersion = async () => {
     if (printDirty || printBusy || approvalPendingConfirmation) return;
     let revision = printSaved ? printState?.revision : undefined;
@@ -1230,7 +1248,7 @@ function TemplateReview({
       await confirmApproval();
     } catch (error) {
       if (approvalPosted) {
-        setFeedback({ kind: "error", text: `${isRevision ? "反映" : "作成"}の要求は届きましたが、結果を確認できません。${errorMessage(error, "結果を再取得してください。")}` });
+        reportError("approval-confirm", `${isRevision ? "反映" : "作成"}の要求は届きましたが、結果を確認できません。${errorMessage(error, "結果を再取得してください。")}`, approvalRecheck);
       } else if (printSaved && error instanceof ApiError && [
         "PRINT_LAYOUT_CONFLICT",
         "TEMPLATE_VERSION_CONFLICT",
@@ -1240,9 +1258,9 @@ function TemplateReview({
         } catch {
           // Preserve the original conflict as the user-visible failure.
         }
-        setFeedback({ kind: "error", text: `${error.message} 最新のページ設定を取得しました。内容を確認してもう一度実行してください。` });
+        reportError("decision", `${error.message} 最新のページ設定を取得しました。内容を確認してもう一度実行してください。`);
       } else {
-        setFeedback({ kind: "error", text: errorMessage(error, isRevision ? "変更を反映できませんでした。" : "テンプレートを作成できませんでした。") });
+        reportError("decision", errorMessage(error, isRevision ? "変更を反映できませんでした。" : "テンプレートを作成できませんでした。"));
       }
     } finally {
       setPreparationMessage("");
@@ -1293,7 +1311,9 @@ function TemplateReview({
         <div className="authoring-title"><span className="eyebrow">テンプレート設定</span><h1>{version.quality.forkParentVersionId ? "読み取る欄を設定" : "復元結果を確認"}</h1></div>
         <div className="authoring-header-actions">
           {pendingCount > 0 && (
-            <aside className="mapping-warning-panel" aria-label="テンプレート設定の要対応事項">
+            <aside className={`mapping-warning-panel${reviewErrors.length ? " has-error" : ""}`} aria-label="テンプレート設定の要対応事項">
+              {/* The list is usually closed, so a new failure is read out here. */}
+              <span className="sr-only" role="alert">{reviewErrors[0]?.text ?? ""}</span>
               <button
                 type="button"
                 className="mapping-warning-toggle"
@@ -1311,6 +1331,20 @@ function TemplateReview({
               {mappingWarningsExpanded && (
                 <div className="mapping-warning-list" id="mapping-warning-list">
                   <ul>
+                    {reviewErrors.map((item) => (
+                      <li key={`error:${item.key}`} className="mapping-warning-error">
+                        <span className="mapping-warning-message">{item.text}</span>
+                        {item.action ? (
+                          <button type="button" className="secondary compact"
+                            disabled={navigationBusy || navigationLockRef.current} onClick={item.action.run}>
+                            {item.action.label}
+                          </button>
+                        ) : (
+                          <button type="button" className="mapping-warning-dismiss" aria-label="このエラーを閉じる"
+                            onClick={() => reportError(item.key, null)}><FiX aria-hidden="true" /></button>
+                        )}
+                      </li>
+                    ))}
                     {editorNotices.map((notice) => {
                       const target = notice.step ? LAYOUT_WIZARD_STEPS.find((step) => step.id === notice.step) ?? null : null;
                       return (
@@ -1373,14 +1407,6 @@ function TemplateReview({
             onClick={() => setPrintEditorOpen((current) => !current)}><FiPrinter aria-hidden="true" />印刷ページを編集</button>}
         </div>
       </header>
-      {loadFailed && (
-        <div className="error-box action-message" role="alert">
-          <span>テンプレート設定を最後まで読み込めませんでした。</span>
-          <button type="button" className="secondary compact" onClick={() => setLoadAttempt((current) => current + 1)}>
-            読み込みを再試行
-          </button>
-        </div>
-      )}
       {effectiveLayoutVerified && <div className="template-verification-view">
         <section className="viewer-card">
           {before && after ? <ComparisonViewer before={before} after={after} /> : <div className="empty-state">画像を読み込んでいます…</div>}
@@ -1392,8 +1418,8 @@ function TemplateReview({
         key={`${version.id}:${recoveryDiscardEpoch}`} versionId={version.id}
         resourceRevision={authoringRevision} onMutationRevision={revision => {
           acceptRevision(revision);
-          if (editingEnabled) void editingStore.acceptOwnRevision(revision).catch(error => {
-            setFeedback({ kind: "error", text: errorMessage(error, "印刷操作後の編集状態を確認してください。") });
+          if (editingEnabled) void editingStore.acceptOwnRevision(revision).then(() => reportError("print-revision", null), error => {
+            reportError("print-revision", errorMessage(error, "印刷操作後の編集状態を確認してください。"));
           });
         }}
         disabled={editorDirty || editorBusy || maskDirty || maskBusy || assistantApplying || decisionBusy !== null}
@@ -1461,7 +1487,7 @@ function TemplateReview({
                 setLayoutVerified(next.quality.layoutVerified === true);
                 setPrintState(print);
                 setAssistantSaveError(null);
-                setFeedback({ kind: "success", text: `「${receipt.target.label}」${receipt.undoOfId ? "の変更を取り消しました。" : "の変更を保存しました。"}` });
+                showToast({ tone: "success", quiet: true, title: `「${receipt.target.label}」${receipt.undoOfId ? "の変更を取り消しました" : "の変更を保存しました"}` });
               } catch (reason) {
                 setAssistantSaveError("保存は完了しています。表示の再取得に失敗しました。");
                 throw reason;
@@ -1542,6 +1568,7 @@ function TemplateReview({
             onSavingChange={setEditorSaving}
             onMeaningStateChange={setLayoutMeaningState}
             onNoticesChange={setEditorNotices}
+            onErrorChange={editorErrorChange}
             onAssistantSelectionChange={setAssistantSelection}
             onManualFacets={analysisEnabled ? analysisStore.touch : undefined}
             draftStorageKey={`template-layout-draft-v2:${version.id}`}
@@ -1553,52 +1580,47 @@ function TemplateReview({
             onSuggestMarkOptions={async (layout, cellIds, hint) => api.suggestMarkOptions(version.id, revisionRef.current, layout, cellIds, hint)}
             onSave={async (layout) => {
               setMappingFresh(false);
-              try {
-                if (editingEnabled === null) throw new Error("編集機能の状態を取得してから保存してください。");
-                const draft = { layout, documentIdentityFields: identityFields, documentName: documentNameRule };
-                const provenance = analysisEnabled ? analysisStore.captureSave(draft) : undefined;
-                const manualSaved = editingEnabled ? await editingStore.save(draft,
-                  currentPrintPage ? { mode: "current", pageId: `${currentPrintPage.page}:${currentPrintPage.range}` }
-                    : { mode: "all", pageId: null }, provenance ? { analysisMergeIds: provenance.analysisMergeIds, manualTouchedFacets: provenance.manualTouchedFacets } : {}) : null;
-                const saved = manualSaved ? manualSaved.view.authoring : await api.saveAuthoring(version.id, revisionRef.current, {
-                  layout, documentIdentityFields: identityFields, documentName: documentNameRule,
-                });
-                ownSubstitutionsRef.current = manualSaved?.result.substitutions ?? {};
-                acceptRevision(saved.revision);
-                if (provenance) analysisStore.saved(provenance, manualSaved?.result.substitutions ?? {});
-                setLayoutConfig(saved.layout);
-                setLayoutVerified(false);
-                setMappingConfig(saved.mapping);
-                // A late response must not replace input made after this save started.
-                setIdentityFields(current => manualSaved ? reconcileOwnSave(current, identityFields,
-                  identityFieldsFromResponse(saved.mapping), ownSubstitutionsRef.current)
-                  : identityFieldsSignature(current) === identityFieldsSignature(identityFields)
-                  ? identityFieldsFromResponse(saved.mapping) : current);
-                setDocumentNameRule(current => manualSaved ? reconcileOwnSave(current, documentNameRule,
-                  documentNameFromResponse(saved.mapping), ownSubstitutionsRef.current)
-                  : documentNameSignature(current) === documentNameSignature(documentNameRule)
-                  ? documentNameFromResponse(saved.mapping) : current);
-                let printDisplayPending = false;
-                if (printSaved) {
-                  try { setPrintState(await api.printLayout(version.id)); }
-                  catch (error) {
-                    setFeedback({ kind: "error", text: `設定は保存済みですが、印刷表示の更新に失敗しました。${errorMessage(error, "")}` });
-                    if (!manualSaved) throw error;
-                    printDisplayPending = true;
-                  }
+              // A failed save is listed in the 要対応 menu by the editor, which keeps the input.
+              if (editingEnabled === null) throw new Error("編集機能の状態を取得してから保存してください。");
+              const draft = { layout, documentIdentityFields: identityFields, documentName: documentNameRule };
+              const provenance = analysisEnabled ? analysisStore.captureSave(draft) : undefined;
+              const manualSaved = editingEnabled ? await editingStore.save(draft,
+                currentPrintPage ? { mode: "current", pageId: `${currentPrintPage.page}:${currentPrintPage.range}` }
+                  : { mode: "all", pageId: null }, provenance ? { analysisMergeIds: provenance.analysisMergeIds, manualTouchedFacets: provenance.manualTouchedFacets } : {}) : null;
+              const saved = manualSaved ? manualSaved.view.authoring : await api.saveAuthoring(version.id, revisionRef.current, {
+                layout, documentIdentityFields: identityFields, documentName: documentNameRule,
+              });
+              ownSubstitutionsRef.current = manualSaved?.result.substitutions ?? {};
+              acceptRevision(saved.revision);
+              if (provenance) analysisStore.saved(provenance, manualSaved?.result.substitutions ?? {});
+              setLayoutConfig(saved.layout);
+              setLayoutVerified(false);
+              setMappingConfig(saved.mapping);
+              // A late response must not replace input made after this save started.
+              setIdentityFields(current => manualSaved ? reconcileOwnSave(current, identityFields,
+                identityFieldsFromResponse(saved.mapping), ownSubstitutionsRef.current)
+                : identityFieldsSignature(current) === identityFieldsSignature(identityFields)
+                ? identityFieldsFromResponse(saved.mapping) : current);
+              setDocumentNameRule(current => manualSaved ? reconcileOwnSave(current, documentNameRule,
+                documentNameFromResponse(saved.mapping), ownSubstitutionsRef.current)
+                : documentNameSignature(current) === documentNameSignature(documentNameRule)
+                ? documentNameFromResponse(saved.mapping) : current);
+              let printDisplayPending = false;
+              if (printSaved) {
+                try { setPrintState(await api.printLayout(version.id)); reportError("print-display", null); }
+                catch (error) {
+                  reportError("print-display", `設定は保存済みですが、印刷表示の更新に失敗しました。${errorMessage(error, "")}`);
+                  if (!manualSaved) throw error;
+                  printDisplayPending = true;
                 }
-                setMappingFresh(true);
-                if (!printDisplayPending) setFeedback({ kind: saved.mapping.fieldErrors?.length ? "error" : "success",
-                  text: saved.mapping.fieldErrors?.length
-                    ? `レイアウトを途中保存しました。${saved.mapping.warnings.map((warning) => userText(warning, "保存時の注意")).join(" ")}`
-                    : manualSaved ? manualSaved.result.notification
-                    : `レイアウト${saved.layout.cells.length}セル、意味づけ${saved.layout.relations.length}件と確認する欄・ファイル名を保存しました。`,
-                });
-                return saved.layout;
-              } catch (error) {
-                setFeedback({ kind: "error", text: errorMessage(error, "保存状態を確認してください。入力は保持しています。") });
-                throw error;
               }
+              setMappingFresh(true);
+              // Each autosave replaces the previous small note; what is still missing is in the 要対応 menu.
+              if (!printDisplayPending) showToast(saved.mapping.fieldErrors?.length
+                ? { tone: "info", quiet: true, title: "途中まで保存しました", message: "足りない設定は要対応で確認できます。" }
+                : { tone: "success", quiet: true, title: manualSaved ? manualSaved.result.notification
+                  : `レイアウト${saved.layout.cells.length}セル、意味づけ${saved.layout.relations.length}件と確認する欄・ファイル名を保存しました。` });
+              return saved.layout;
             }}
           />
           </div>
@@ -1614,11 +1636,8 @@ function TemplateReview({
               <FiArrowLeft aria-hidden="true" />前の工程
             </button>
             <span>
-              {navigationPending
-                ? "変更を保存してから移動します。"
-                : layoutWorkflowStep === "identity" && (!identityReady || !documentNameReady)
-                ? "確認する欄を決めてください。"
-                : null}
+              {/* What is still missing is in the 要対応 menu. */}
+              {navigationPending ? "変更を保存してから移動します。" : null}
             </span>
             {layoutWorkflowIndex < LAYOUT_WIZARD_STEPS.length - 1 && (
               <button
@@ -1633,9 +1652,6 @@ function TemplateReview({
           </div>
         </section>
       )}
-      {feedback && <p className={feedback.kind === "error" ? "error-box" : "success-box"} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.text}</p>}
-      {approvalPendingConfirmation && <button type="button" className="secondary"
-        disabled={assistantApplying || decisionBusy !== null} onClick={() => void recheckApproval()}>結果を再取得</button>}
       {activatedVersion && <div className="decision-bar">
         <div><strong>このテンプレートは有効です</strong></div>
       </div>}

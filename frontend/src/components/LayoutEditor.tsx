@@ -155,6 +155,8 @@ export type LayoutEditorNotice = {
   step: "classify" | "meaning" | "records" | "identity" | null;
   cellIds?: string[];
 };
+/** Requests of the editor whose failure is reported with onErrorChange. */
+export type LayoutEditorErrorKey = "save" | "undo" | "detect" | "label-ocr" | "mark-suggest";
 export type LayoutEditorFocusResult = {
   requestId: number;
   focused: boolean;
@@ -214,6 +216,8 @@ type LayoutEditorProps = {
   onSavingChange?: (saving: boolean) => void;
   onMeaningStateChange?: (state: LayoutEditorMeaningState) => void;
   onNoticesChange?: (notices: LayoutEditorNotice[]) => void;
+  /** A failed request stays in the page's 要対応 menu until the same request succeeds (text null). */
+  onErrorChange?: (key: LayoutEditorErrorKey, text: string | null) => void;
   onAssistantSelectionChange?: (state: LayoutAssistantSelection) => void;
   onManualFacets?: (touches: FacetTouch[]) => void;
   draftStorageKey?: string;
@@ -233,6 +237,10 @@ const DEFAULT_MAGNIFIER_SIZE = 220;
  * repeats what linking an item name with a line does, so it is hidden. The logic stays; true shows it.
  */
 const DIRECT_TARGET_EDITING_VISIBLE = false;
+/** The request that failed, then why: the server's reason alone does not say which request it was. */
+const failureText = (what: string, error: unknown) => (
+  error instanceof Error && error.message ? `${what}${error.message}` : what
+);
 const HIDDEN_REVIEW_INFORMATION_MESSAGES = new Set([
   "XLSXのセル構造から自動作成した案です。区分、意味、繰り返し構造を確認してください。",
   "LibreOfficeの印刷プレビュー上の罫線へXLSXセル座標を補正しました。",
@@ -272,6 +280,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
   onSavingChange,
   onMeaningStateChange,
   onNoticesChange,
+  onErrorChange,
   onAssistantSelectionChange,
   onManualFacets,
   draftStorageKey,
@@ -411,6 +420,14 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
   const [magnifierScale, setMagnifierScale] = useState(DEFAULT_MAGNIFIER_SCALE);
   const [magnifierSize, setMagnifierSize] = useState(DEFAULT_MAGNIFIER_SIZE);
   const [message, setMessage] = useState<string | null>(null);
+  const errorCallbackRef = useRef(onErrorChange);
+  errorCallbackRef.current = onErrorChange;
+  // A failed request is listed by the page until it succeeds; the floating message is kept for
+  // what the user is doing now (progress, results, and an action that cannot be done this way).
+  const reportError = useCallback((key: LayoutEditorErrorKey, text: string | null) => {
+    if (errorCallbackRef.current) errorCallbackRef.current(key, text);
+    else if (text) setMessage(text);
+  }, []);
   // A message floats over the page and fades after a while (or when closed).
   const [hiddenMessage, setHiddenMessage] = useState<string | null>(null);
   const [messageRepeat, setMessageRepeat] = useState(0);
@@ -588,8 +605,11 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       void onUndoSaved().then(saved => {
         const normalized = normalizeLayout(saved);
         setLayoutSystem(normalized); setBaselineSignature(layoutSignature(normalized));
-        setSaveError(null); setMessage("直前の変更を取り消しました。");
-      }).catch(error => setSaveError(error instanceof Error ? error.message : "取り消し結果を確認してください。"))
+        setSaveError(null); reportError("undo", null); setMessage("直前の変更を取り消しました。");
+      }).catch(error => {
+        setSaveError(error instanceof Error ? error.message : "取り消し結果を確認してください。");
+        reportError("undo", failureText("変更を取り消せませんでした。", error));
+      })
         .finally(() => { operationLockRef.current = false; setSaving(false); });
       return;
     }
@@ -609,7 +629,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     }; });
     setHistoryDepth(relationHistory.current.length);
     setMessage("直前の意味づけを元に戻しました。");
-  }, [onUndoSaved]);
+  }, [onUndoSaved, reportError]);
 
   useEffect(() => {
     const normalized = normalizeLayout(initialLayout);
@@ -1235,11 +1255,13 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       setSelectedIds(new Set());
       relationHistory.current = [];
       setHistoryDepth(0);
+      reportError("detect", null);
       setMessage(detectLabel === "枠を再検出"
         ? `${detected.cells.length}個の枠を検出しました。種類と項目名の文字候補を確認してください。`
         : `${detected.cells.length}個のExcelセルを復元しました。原本XLSXは変更していません。`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "セルを検出できませんでした。");
+      setMessage(null);
+      reportError("detect", failureText(`「${detectLabel}」を完了できませんでした。`, error));
     } finally {
       setDetecting(false);
       setBusy(false);
@@ -1270,11 +1292,13 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
           && !ocrProtectedLabelIds.has(cell.id)
           && cell.text.trim().length > 0,
       ).length;
+      reportError("label-ocr", null);
       setMessage(
         `${labelCount}個の項目名を確認し、${recognizedCount}個に文字候補を反映しました。未認識の文字は右側で修正できます。`,
       );
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "項目名の文字候補を取得できませんでした。");
+      setMessage(null);
+      reportError("label-ocr", failureText("項目名の文字候補を取得できませんでした。", error));
     } finally {
       setRecognizingLabels(false);
       setBusy(false);
@@ -1303,6 +1327,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       setLayoutSystem(current => layoutSignature(current) === submittedSignature ? saved
         : reconcileSaved ? reconcileSaved(current, layout, saved) : current);
       setBaselineSignature(layoutSignature(saved));
+      reportError("save", null);
       // An automatic save leaves the current notice (e.g. what was just painted) in place.
       if (!automatic) setMessage(`テンプレートへ${saved.cells.length}個の枠を保存しました。`);
       // The draft effect clears browser storage only when the current edit,
@@ -1314,7 +1339,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       // unconfirmed and must remain recoverable until a complete save succeeds.
       setBaselineSignature("");
       setSaveError(error instanceof Error ? error.message : "レイアウトを保存できませんでした。");
-      setMessage(error instanceof Error ? error.message : "レイアウトを保存できませんでした。");
+      reportError("save", failureText("変更を保存できませんでした。", error));
       flushRef.current?.resolve(false);
       flushRef.current = null;
       setFlushRequested(false);
@@ -1324,7 +1349,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       setBusy(false);
       operationLockRef.current = false;
     }
-  }, [allowUnchangedSave, disabled, dirty, currentSignature, layout, onSave, workflowStep, draftReviewRequired, operationEndSave, saveSignal, reconcileSaved, polygonPoints.length, virtualHeadingEditor]);
+  }, [allowUnchangedSave, disabled, dirty, currentSignature, layout, onSave, workflowStep, draftReviewRequired, operationEndSave, saveSignal, reconcileSaved, polygonPoints.length, virtualHeadingEditor, reportError]);
 
   const finishFlush = useCallback((saved: boolean) => {
     flushRef.current?.resolve(saved);
@@ -2650,6 +2675,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       const result = await onSuggestMarkOptions(sent, targets, hint);
       const applied = applySuggestedOptions(result.cells);
       const rest = result.similar.flatMap(group => group.cells).filter(item => item.options.length && isEmptyChoiceBox(item.cellId));
+      reportError("mark-suggest", null);
       setMessage(applied === 0
         ? "印刷された選択肢を読み取れませんでした。画像の上をドラッグして選択肢を囲んでください。"
         : `${applied}件の選択欄に選択肢を入れました。右側で確認してください。`);
@@ -2658,7 +2684,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       if (rest.length) showToast({ tone: "info", title: `同じ選択肢の欄があと${rest.length}件あります`, message: "同じ選択肢を設定しますか？",
         duration: 60000, actionLabel: `${rest.length}件に設定`, onAction: applySimilarOffer });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "選択肢を読み取れませんでした。"); setMessageRepeat(count => count + 1);
+      setMessage(null);
+      reportError("mark-suggest", failureText("AIで選択肢を読めませんでした。", error)); setMessageRepeat(count => count + 1);
     } finally {
       setSuggestingMarkIds(current => { const next = new Set(current); targets.forEach(id => next.delete(id)); return next; });
     }
@@ -3687,7 +3714,10 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       text: `印字の文字を読めていない項目名が${unnamedLabels.length}件あり、結果で「項目」などと表示されます。選んで名前を入力してください。` });
     if (!hasMeaningAssignments) list.push({ key: "no-meaning", step: "meaning", text: "記入欄または選択欄に、読み取る内容を設定してください。" });
     if (!recordStructureReady) list.push({ key: "records", step: "records", text: "繰り返し部分：複数の列見出しをまたいで各行をまとめてください。" });
-    if (!identityConfigurationReady) list.push({ key: "identity", step: "identity", text: "確認する欄を1つ以上選んでください。" });
+    if (!identityConfigurationReady) list.push(identityCandidates.length
+      ? { key: "identity", step: "identity", text: "確認する欄を1つ以上選んでください。" }
+      // Nothing can be chosen yet: the fix is naming an input in the earlier step.
+      : { key: "identity", step: "meaning", text: "確認する欄に選べる欄がありません。繰り返し行ではない記入欄に項目名を付けてください。" });
     if (!documentNameReady) list.push({ key: "document-name", step: "identity", text: "ファイル名に入れる欄を1つ以上選んでください。" });
     layout.warnings
       .filter((warning) => !HIDDEN_REVIEW_INFORMATION_MESSAGES.has(warning) && !warning.startsWith("PADDLEOCR_NOT_AVAILABLE"))
@@ -3695,7 +3725,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     return list;
   // cellName reads the same layout.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, incompleteMeaningIds.size, hasMeaningAssignments, recordStructureReady, identityConfigurationReady, documentNameReady]);
+  }, [layout, incompleteMeaningIds.size, hasMeaningAssignments, recordStructureReady, identityConfigurationReady, identityCandidates.length, documentNameReady]);
   const noticesSignature = JSON.stringify(notices);
   useEffect(() => { onNoticesChange?.(notices); }, [noticesSignature, onNoticesChange]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -4860,9 +4890,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                   <small className="identity-checklist-hint">左の帳票で枠をクリックしても選べます。</small>
                 </>
               ) : (
-                <p className="inline-warning">
-                  選べる欄がありません。前の工程で、繰り返し行ではない記入欄に項目名を付けてください。
-                </p>
+                // What to do about it is listed in the page's 要対応 menu.
+                <p className="empty-property">選べる欄はまだありません。</p>
               )}
             </div>
           )}
