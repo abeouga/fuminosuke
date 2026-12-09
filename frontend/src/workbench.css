@@ -388,6 +388,15 @@ td.ocr-cell-painted.ocr-cell-warning { box-shadow: inset 4px 0 0 #e0b52c; }
   overflow-y: auto; border: 1px solid #d49b70; border-radius: 10px; background: #fffaf6;
   box-shadow: 0 12px 34px #5f2d172e; padding: 10px;
 }
+/* 確認事項: 要対応 and 未設定 are two groups; 未設定 of a later step is faded, not hidden. */
+.check-group + .check-group { margin-top: 10px; padding-top: 10px; border-top: 1px solid #e6c5b1; }
+.check-group h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 12px; color: #71382d; }
+.check-group.is-unset h3 { color: #3f4b56; }
+.check-remaining { color: var(--ui-muted, #5d6875); font-size: 11px; font-weight: 700; }
+.mapping-warning-list .check-group.is-unset li { border-left-color: #8a98a6; color: #3f4b56; }
+.mapping-warning-list .check-group.is-unset li .mapping-warning-action small { color: #5d6875; }
+.mapping-warning-list .check-group.is-unset li.is-later { opacity: .55; }
+.decision-bar .decision-remaining { color: var(--ui-muted, #5d6875); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .template-authoring-workspace .mapping-section > .section-title > div { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .template-authoring-workspace .mapping-section > .section-title p { margin: 0; color: var(--ui-muted, #5d6875); }
 @media (max-width: 760px) {

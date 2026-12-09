@@ -6,7 +6,7 @@ import { templateEditingStore, type LoadedManualView } from "../editing/workbenc
 import { reconcileOwnSave } from "../editing/reconcile";
 import { TemplateAnalysisStore } from "../editing/templateAnalysisStore";
 import { TemplateAnalysisStatus } from "../editing/TemplateAnalysisStatus";
-import { FiAlertCircle, FiArrowLeft, FiArrowRight, FiCheck, FiChevronDown, FiCopy, FiFileText, FiImage, FiGrid, FiPrinter, FiRotateCcw, FiTrash2, FiX } from "react-icons/fi";
+import { FiArrowLeft, FiArrowRight, FiCheck, FiCopy, FiFileText, FiImage, FiGrid, FiPrinter, FiRotateCcw, FiTrash2 } from "react-icons/fi";
 import { ApiError, api, createIdempotencyKey } from "../api";
 import { AssistantPanel } from "../assistant/AssistantPanel";
 import { EditingControls } from "../editing/EditingControls";
@@ -35,6 +35,7 @@ import {
   type LayoutWorkflowStep,
 } from "../components/LayoutEditor";
 import { TemplateFieldSettingsEditor } from "../components/TemplateFieldSettingsEditor";
+import { TemplateCheckPanel, isUnsetEditorNotice, isUnsetMappingWarning, remainingText, type CheckEntry } from "../components/TemplateCheckPanel";
 import { TemplateDeleteDialog, TemplateTrashPanel } from "../components/TemplateTrash";
 import { ITEM_JOIN_EDITING_VISIBLE, openItemJoinEditor } from "../components/TemplateItemJoinEditor";
 import { showToast } from "../components/Toast";
@@ -696,7 +697,7 @@ export function TemplatePage({
 }
 
 /**
- * A failed request of the template settings, listed in the 要対応 menu until the same request
+ * A failed request of the template settings, listed in the 確認事項 menu until the same request
  * succeeds or the line is closed. A line with an action stays until the action succeeds.
  */
 type ReviewError = { key: string; text: string; action?: { label: string; run: () => void } };
@@ -1002,7 +1003,7 @@ function TemplateReview({
   );
   const activeLayoutStep = LAYOUT_WIZARD_STEPS[layoutWorkflowIndex] ?? LAYOUT_WIZARD_STEPS[0];
   // Leaving is refused on the spot, like any action that cannot be done now; a failed save
-  // behind it is already listed in the 要対応 menu.
+  // behind it is already listed in the 確認事項 menu.
   const saveEditorBeforeLeaving = async (): Promise<boolean> => {
     if (analysisStatus.held) {
       showToast({ tone: "warning", title: "画面を移動できません", message: "AI案を確認して保存するか、反映を戻して解析を終了してから移動してください。" });
@@ -1015,7 +1016,7 @@ function TemplateReview({
     if (!editorDirty && !editorSaving) return true;
     const saved = await layoutEditorRef.current?.saveIfNeeded();
     if (saved) return true;
-    showToast({ tone: "warning", title: "画面を移動できません", message: "編集中の内容を保存できませんでした。要対応の内容を確認してから、もう一度操作してください。" });
+    showToast({ tone: "warning", title: "画面を移動できません", message: "編集中の内容を保存できませんでした。確認事項の要対応を確認してから、もう一度操作してください。" });
     return false;
   };
   const moveLayoutWorkflow = (step: LayoutWorkflowStep) => {
@@ -1306,6 +1307,32 @@ function TemplateReview({
       : assistantOperations.length === 0 ? "このセルには対応する操作がありません。接続や繰り返し構造は既存の編集画面で変更してください。" : null,
     saveError: assistantSaveError ?? assistantSelection?.saveError ?? null,
   };
+  // 確認事項: 要対応 stays until fixed; 未設定 is what the steps still have to fill in.
+  const requiredNotices = editorNotices.filter((notice) => !isUnsetEditorNotice(notice));
+  const unsetNotices = editorNotices.filter(isUnsetEditorNotice);
+  const requiredWarnings = visibleMappingWarnings.filter((warning) => !isUnsetMappingWarning(warning));
+  const unsetWarnings = visibleMappingWarnings.filter(isUnsetMappingWarning);
+  const unsetCount = unsetNotices.length + unsetWarnings.length;
+  const noticeEntry = (notice: LayoutEditorNotice): CheckEntry => ({
+    key: notice.key, text: notice.text, step: notice.step, selectCount: notice.cellIds?.length,
+    onMove: () => moveToEditorNotice(notice),
+  });
+  const warningEntry = (warning: string, index: number): CheckEntry => {
+    const warningKey = `${index}-${warning}`;
+    const step = mappingWarningWorkflowStep(warning);
+    return {
+      key: warningKey, text: userText(warning, "設定の注意"), step,
+      onMove: () => { if (step) moveToMappingWarning(warning, warningKey, step); },
+      extra: mappingWarningNotices[warningKey] && (
+        <small className="mapping-warning-notice" role="status">
+          <span>{mappingWarningNotices[warningKey]}</span>
+          <span>{isChoiceSetupWarning(warning)
+            ? "帳票プレビューから対象の選択欄を選んでください。"
+            : "帳票プレビューから対象の記入欄または選択欄を選んでください。"}</span>
+        </small>
+      ),
+    };
+  };
   return (
     <div className="page-stack template-authoring-workspace">
       <header className="page-header split authoring-header has-back">
@@ -1313,97 +1340,18 @@ function TemplateReview({
         <div className="authoring-title"><span className="eyebrow">テンプレート設定</span><h1>{version.quality.forkParentVersionId ? "読み取る欄を設定" : "復元結果を確認"}</h1></div>
         <div className="authoring-header-actions">
           {pendingCount > 0 && (
-            <aside className={`mapping-warning-panel${reviewErrors.length ? " has-error" : ""}`} aria-label="テンプレート設定の要対応事項">
-              {/* The list is usually closed, so a new failure is read out here. */}
-              <span className="sr-only" role="alert">{reviewErrors[0]?.text ?? ""}</span>
-              <button
-                type="button"
-                className="mapping-warning-toggle"
-                aria-expanded={mappingWarningsExpanded}
-                aria-controls="mapping-warning-list"
-                onClick={() => setMappingWarningsExpanded((expanded) => !expanded)}
-              >
-                <FiAlertCircle aria-hidden="true" />
-                <strong>要対応</strong>
-                <span className="mapping-warning-count" aria-live="polite" aria-atomic="true">
-                  {pendingCount}件
-                </span>
-                <FiChevronDown className="mapping-warning-chevron" aria-hidden="true" />
-              </button>
-              {mappingWarningsExpanded && (
-                <div className="mapping-warning-list" id="mapping-warning-list">
-                  <ul>
-                    {reviewErrors.map((item) => (
-                      <li key={`error:${item.key}`} className="mapping-warning-error">
-                        <span className="mapping-warning-message">{item.text}</span>
-                        {item.action ? (
-                          <button type="button" className="secondary compact"
-                            disabled={navigationBusy || navigationLockRef.current} onClick={item.action.run}>
-                            {item.action.label}
-                          </button>
-                        ) : (
-                          <button type="button" className="mapping-warning-dismiss" aria-label="このエラーを閉じる"
-                            onClick={() => reportError(item.key, null)}><FiX aria-hidden="true" /></button>
-                        )}
-                      </li>
-                    ))}
-                    {editorNotices.map((notice) => {
-                      const target = notice.step ? LAYOUT_WIZARD_STEPS.find((step) => step.id === notice.step) ?? null : null;
-                      return (
-                        <li key={notice.key}>
-                          {target ? (
-                            <button type="button" className="mapping-warning-action"
-                              disabled={navigationBusy || navigationLockRef.current}
-                              onClick={() => moveToEditorNotice(notice)}>
-                              <span>{notice.text}</span>
-                              <small>{navigationBusy || navigationLockRef.current
-                                ? "現在の処理が完了するまで移動できません。"
-                                : (notice.cellIds?.length ?? 0) > 1
-                                  ? `Step ${LAYOUT_WIZARD_STEPS.indexOf(target) + 1}「${target.shortTitle}」で${notice.cellIds!.length}件を選択`
-                                  : `Step ${LAYOUT_WIZARD_STEPS.indexOf(target) + 1}「${target.shortTitle}」へ移動`}</small>
-                            </button>
-                          ) : <span className="mapping-warning-message">{notice.text}</span>}
-                        </li>
-                      );
-                    })}
-                    {visibleMappingWarnings.map((warning, index) => {
-                      const warningKey = `${index}-${warning}`;
-                      const targetStep = mappingWarningWorkflowStep(warning);
-                      const target = targetStep === null
-                        ? null
-                        : LAYOUT_WIZARD_STEPS.find((step) => step.id === targetStep) ?? null;
-                      return (
-                        <li key={warningKey}>
-                          {target ? (
-                            <button
-                              type="button"
-                              className="mapping-warning-action"
-                              disabled={navigationBusy || navigationLockRef.current}
-                              onClick={() => moveToMappingWarning(warning, warningKey, target.id)}
-                            >
-                              <span>{userText(warning, "設定の注意")}</span>
-                              <small>{navigationBusy || navigationLockRef.current
-                                ? "現在の処理が完了するまで移動できません。"
-                                : `Step ${LAYOUT_WIZARD_STEPS.indexOf(target) + 1}「${target.shortTitle}」へ移動`}</small>
-                            </button>
-                          ) : (
-                            <span className="mapping-warning-message">{userText(warning, "設定の注意")}</span>
-                          )}
-                          {mappingWarningNotices[warningKey] && (
-                            <small className="mapping-warning-notice" role="status">
-                              <span>{mappingWarningNotices[warningKey]}</span>
-                              <span>{isChoiceSetupWarning(warning)
-                                ? "帳票プレビューから対象の選択欄を選んでください。"
-                                : "帳票プレビューから対象の記入欄または選択欄を選んでください。"}</span>
-                            </small>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-            </aside>
+            <TemplateCheckPanel
+              errors={reviewErrors}
+              required={[...requiredNotices.map(noticeEntry), ...requiredWarnings.map(warningEntry)]}
+              unset={[...unsetNotices.map(noticeEntry), ...unsetWarnings.map(warningEntry)]}
+              steps={LAYOUT_WIZARD_STEPS}
+              currentStep={layoutWorkflowStep}
+              verb={isRevision ? "反映" : "作成"}
+              expanded={mappingWarningsExpanded}
+              onToggle={() => setMappingWarningsExpanded((expanded) => !expanded)}
+              moveDisabled={navigationBusy || navigationLockRef.current}
+              onDismissError={(key) => reportError(key, null)}
+            />
           )}
           {isSpreadsheetTemplate && <button type="button" className={`secondary compact authoring-print-toggle${printEditorOpen ? " active" : ""}`} aria-expanded={printEditorOpen}
             onClick={() => setPrintEditorOpen((current) => !current)}><FiPrinter aria-hidden="true" />印刷ページを編集</button>}
@@ -1582,7 +1530,7 @@ function TemplateReview({
             onSuggestMarkOptions={async (layout, cellIds, hint) => api.suggestMarkOptions(version.id, revisionRef.current, layout, cellIds, hint)}
             onSave={async (layout) => {
               setMappingFresh(false);
-              // A failed save is listed in the 要対応 menu by the editor, which keeps the input.
+              // A failed save is listed in the 確認事項 menu by the editor, which keeps the input.
               if (editingEnabled === null) throw new Error("編集機能の状態を取得してから保存してください。");
               const draft = { layout, documentIdentityFields: identityFields, documentName: documentNameRule };
               const provenance = analysisEnabled ? analysisStore.captureSave(draft) : undefined;
@@ -1617,9 +1565,9 @@ function TemplateReview({
                 }
               }
               setMappingFresh(true);
-              // Each autosave replaces the previous small note; what is still missing is in the 要対応 menu.
+              // Each autosave replaces the previous small note; what is still missing is in the 確認事項 menu.
               if (!printDisplayPending) showToast(saved.mapping.fieldErrors?.length
-                ? { tone: "info", quiet: true, title: "途中まで保存しました", message: "足りない設定は要対応で確認できます。" }
+                ? { tone: "info", quiet: true, title: "途中まで保存しました", message: "足りない設定は確認事項で確認できます。" }
                 : { tone: "success", quiet: true, title: manualSaved ? manualSaved.result.notification
                   : `レイアウト${saved.layout.cells.length}セル、意味づけ${saved.layout.relations.length}件と確認する欄・ファイル名を保存しました。` });
               return saved.layout;
@@ -1638,7 +1586,7 @@ function TemplateReview({
               <FiArrowLeft aria-hidden="true" />前の工程
             </button>
             <span>
-              {/* What is still missing is in the 要対応 menu. */}
+              {/* What is still missing is in the 確認事項 menu. */}
               {navigationPending ? "変更を保存してから移動します。" : null}
             </span>
             {layoutWorkflowIndex < LAYOUT_WIZARD_STEPS.length - 1 && (
@@ -1668,6 +1616,7 @@ function TemplateReview({
         {!version.quality.forkParentVersionId && maskRequiresReprocess && <button className="secondary"
           disabled={operationBusy || printSaved || printDirty || maskDirty || !meaningSaved}
           onClick={() => void reprocessVersion()}>{decisionBusy === "reprocess" ? <><Spinner />再生成中…</> : "選別マスクから再生成"}</button>}
+        {unsetCount > 0 && <span className="decision-remaining">{remainingText(unsetCount, isRevision ? "反映" : "作成")}</span>}
         <button className="primary"
           disabled={operationBusy || printDirty || editorDirty || identityDirty || documentNameDirty || maskDirty
             || approvalPendingConfirmation || (printSaved ? !meaningSaved || !printState?.revision
@@ -1838,6 +1787,7 @@ export function mappingWarningWorkflowStep(warning: string): LayoutWorkflowStep 
   if (
     warning === "読み取りに使用できる意味づけ済みセルがありません。"
     || isChoiceSetupWarning(warning)
+    || isUnsetMappingWarning(warning)
   ) return "meaning";
   if (
     warning.startsWith("書類を見分ける項目")
