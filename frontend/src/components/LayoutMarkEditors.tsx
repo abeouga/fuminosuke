@@ -482,10 +482,6 @@ export function MarkCellEditor({
         </div>
         <p className="mark-option-zoom-hint">{ordered.length}件。{tool === "pen" ? "ドラッグで囲む（枠の上からでも可）" : tool === "move" ? "枠をドラッグで移動、右下の角で大きさ（重なった枠はもう一度押すと下の枠を選ぶ）" : "押した枠を削除"}。名前は右の一覧で入力します。</p>
       </div>, document.body)}
-      {showImage && <p className="choice-hint">
-        {ordered.length ? `${ordered.length}件の選択肢。` : "選択肢がありません。"}
-        画像を押すと拡大して、選択肢を囲む・動かす・消すことができます。
-      </p>}
       {!showImage && <p>
         {isSymbol ? "欄全体の画像から記号を1つ判定します。" : "欄全体を読み、チェックされた項目を取得します。"}
       </p>}
@@ -568,7 +564,8 @@ export function MarkCellEditor({
         ))}
           </SortableContext>
         </DndContext>
-        {<li className="choice-add">
+        {/* Printed choices are added by drawing on the enlarged image, so only symbols and checklist items are typed here. */}
+        {!showImage && <li className="choice-add">
           <input
             aria-label={isSymbol ? "新しい記号" : "新しい選択肢"}
             value={newOptionLabel}
@@ -584,8 +581,9 @@ export function MarkCellEditor({
       {(duplicateNewOption || new Set(ordered.map(option => option.label)).size < ordered.length)
         && <small className="error-text">同じ名前の選択肢があります（入力を終えると番号を付けます）。</small>}
       {showImage && <>
-        <ChoiceSegments label="選択数" value={markSet.selectionMode}
-          options={SELECTION_CHOICES} onChange={(selectionMode) => patchSet({ selectionMode })} />
+        {ordered.length
+          ? <MultipleChoiceToggle value={markSet.selectionMode} onChange={(selectionMode) => patchSet({ selectionMode })} />
+          : <p className="choice-empty">選択肢がありません。</p>}
         {onSuggest && <div className="choice-suggest">
           <button type="button" className="secondary compact" disabled={suggesting}
             title={ordered.length ? "一覧の名前を手がかりに、AIが印字を読んで位置を合わせます。" : "AIが印字を読んで選択肢を作ります。"}
@@ -651,19 +649,19 @@ function SortableChoice({ id, label, number, className, onMouseEnter, onMouseLea
   );
 }
 
-const SELECTION_CHOICES = [["single", "1つだけ"], ["multiple", "複数可"]] as const;
-function ChoiceSegments<T extends string>({ label, value, options, onChange }: {
-  label: string; value: T | null; options: readonly (readonly [T, string])[]; onChange: (value: T) => void;
+type SelectionMode = LayoutMarkSet["selectionMode"];
+/** Whether a box takes more than one mark; null (boxes that differ) shows the mixed mark, and a click makes them all the same. */
+function MultipleChoiceToggle({ value, onChange }: {
+  value: SelectionMode | null; onChange: (value: SelectionMode) => void;
 }) {
+  const ref = useRef<HTMLInputElement | null>(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = value === null; }, [value]);
   return (
-    <div className="choice-segments" role="group" aria-label={label}>
-      <span>{label}</span>
-      <div>
-        {options.map(([key, text]) => (
-          <button type="button" key={key} aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>
-        ))}
-      </div>
-    </div>
+    <label className="choice-multiple">
+      <input ref={ref} type="checkbox" checked={value === "multiple"}
+        onChange={(event) => onChange(event.target.checked ? "multiple" : "single")} />
+      複数選択を可能にする
+    </label>
   );
 }
 
@@ -740,9 +738,8 @@ export function MarkBulkEditor({ cells, onApply, onSuggest, suggesting = false, 
             onClick={applyNames}>全件に設定</button>
         </span>
       </label>
-      <ChoiceSegments label="選択数" value={selection}
-        options={SELECTION_CHOICES} onChange={(selectionMode) => apply({ selectionMode },
-          `選択数を「${SELECTION_CHOICES.find(([key]) => key === selectionMode)![1]}」にしました。`)} />
+      <MultipleChoiceToggle value={selection} onChange={(selectionMode) => apply({ selectionMode },
+        selectionMode === "multiple" ? "複数選択を可能にしました。" : "複数選択をできないようにしました。")} />
       {skipped > 0 && <p>記号・チェックリストの{skipped}件は対象外です。</p>}
     </fieldset>
   );
