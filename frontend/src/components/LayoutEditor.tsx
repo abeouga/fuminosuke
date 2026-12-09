@@ -97,6 +97,7 @@ import {
   renameMeaningsThroughLabel,
 } from "./layoutEditorMeaning";
 import { Spinner } from "./Spinner";
+import { useSingleOpenMenu } from "../hooks/useSingleOpenMenu";
 import {
   type OcrLabelAlignment,
   type OcrLabelVerticalAlignment,
@@ -374,6 +375,31 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
   );
   const [mode, setMode] = useState<Mode>("select");
   const [rectanglesHidden, setRectanglesHidden] = useState(false);
+  // The secondary tools and the display settings open one at a time, like a menu.
+  // Closing a panel leaves the chosen mode (move, eraser…) as it is.
+  const [toolbarPanel, setToolbarPanel] = useState<"secondary" | "display" | null>(null);
+  const toggleToolbarPanel = (panel: "secondary" | "display") => (event: React.MouseEvent) => {
+    event.preventDefault();
+    setToolbarPanel(current => current === panel ? null : panel);
+  };
+  useSingleOpenMenu("layout-toolbar-panel", toolbarPanel !== null, () => setToolbarPanel(null));
+  useEffect(() => { setToolbarPanel(null); }, [workflowStep]);
+  useEffect(() => {
+    if (!toolbarPanel) return;
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        // Marks the key as used, so the editor does not also leave its mode.
+        event.preventDefault();
+        setToolbarPanel(null);
+      } else if (!(event.target instanceof Element && event.target.closest(".layout-secondary-tools, .layout-display-settings"))) {
+        setToolbarPanel(null);
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+  }, [toolbarPanel]);
   const [wireHoverId, setWireHoverId] = useState<string | null>(null);
   useEffect(() => {
     moveDrag.current = null; setDraft(null);
@@ -2470,6 +2496,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     if (!showClassificationStep || event.ctrlKey || event.metaKey) return;
     const target = event.target as HTMLElement | null;
     if (target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")) return;
+    // Esc that closed a toolbar panel does nothing else.
+    if (event.key === "Escape" && event.defaultPrevented) return;
     if (event.key === "Escape" && mode === "paint") { setMode("select"); return; }
     // Esc clears the selection so the palette switches to painting.
     if (event.key === "Escape" && selectedIds.size > 0) { setSelectedId(null); setSelectedIds(new Set()); return; }
@@ -3926,8 +3954,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
           </button>
         )}
         <span className="command-separator" />
-        <details className="layout-secondary-tools">
-          <summary data-tip={workflowStep === "identity"
+        <details className="layout-secondary-tools" open={toolbarPanel === "secondary"}>
+          <summary onClick={toggleToolbarPanel("secondary")} data-tip={workflowStep === "identity"
             ? "帳票の表示の拡大・縮小"
             : "表示の拡大・縮小・再検出・文字候補の取得・移動・仮想見出し・消しゴム"}><FiEdit3 aria-hidden="true" />補助操作{mode === "move" ? " · 移動" : mode === "virtual" ? " · 仮想見出し" : mode === "erase" ? " · 消しゴム" : ""}</summary>
           <div className="layout-secondary-content">
@@ -3986,8 +4014,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
         </>}
           </div>
         </details>
-        <details className="layout-display-settings">
-          <summary data-tip="文字の位置や拡大鏡を設定します。"><FiSettings aria-hidden="true" />表示設定</summary>
+        <details className="layout-display-settings" open={toolbarPanel === "display"}>
+          <summary onClick={toggleToolbarPanel("display")} data-tip="文字の位置や拡大鏡を設定します。"><FiSettings aria-hidden="true" />表示設定</summary>
           <div className="layout-display-content">
         {(showLabelStep || showClassificationStep || showMeaningStep || showRecordStep || !workflowStep) && <div className="ocr-alignment-switch" role="group" aria-label="OCR文字の配置">
           <span>文字位置</span>
