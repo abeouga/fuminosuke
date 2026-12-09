@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useSingleOpenMenu } from "../hooks/useSingleOpenMenu";
 import type { LayoutDefinition } from "../types";
 import { LayoutEditor } from "./LayoutEditor";
+import { TemplateCheckPanel } from "./TemplateCheckPanel";
 
 const layout: LayoutDefinition = { canonicalWidth: 400, canonicalHeight: 300, relations: [], warnings: [],
   detector: "test", ocrAvailable: false, allowCrossAxisLabels: true, cells: [
@@ -90,4 +91,28 @@ test("only one of the screen's menus is open at a time", () => {
   act(() => screen.getByText("表示設定").click());
   expect(display().open).toBe(true);
   expect(other).toHaveAttribute("aria-expanded", "false");
+});
+
+/** The 確認事項 menu, wired to the single-open rule the same way as the template page. */
+function CheckMenu() {
+  const [open, setOpen] = useState(false);
+  useSingleOpenMenu("mapping-warnings", open, () => setOpen(false));
+  return <TemplateCheckPanel errors={[{ key: "save", text: "保存できませんでした。" }]} required={[]} unset={[]}
+    steps={[{ id: "classify", shortTitle: "欄の種類" }]} currentStep="classify" verb="作成"
+    expanded={open} onToggle={() => setOpen(value => !value)} moveDisabled={false} onDismissError={vi.fn()} />;
+}
+
+test("opening a toolbar panel closes the 確認事項 menu, and opening the menu closes the panel", () => {
+  render(<>{editor()}<CheckMenu /></>);
+  const checks = screen.getByRole("button", { name: /確認事項/ });
+  fireEvent.click(checks);
+  expect(checks).toHaveAttribute("aria-expanded", "true");
+
+  act(() => screen.getByText("補助操作").click());
+  expect(secondary().open).toBe(true);
+  expect(checks).toHaveAttribute("aria-expanded", "false");
+
+  act(() => checks.click());
+  expect(checks).toHaveAttribute("aria-expanded", "true");
+  expect(secondary().open).toBe(false);
 });
