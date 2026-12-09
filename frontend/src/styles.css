@@ -2508,13 +2508,7 @@ small{font-size:12px;line-height:1.5}
 .drop-zone[hidden]{display:none}
 .file-picker-again{margin-top:10px}
 
-/* Choice box settings: segmented choices, one-line options, numbers only on request. */
-.choice-segments{display:grid;gap:4px}
-.choice-segments>span{color:#5d5375;font-size:10px;font-weight:700}
-.choice-segments>div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid #8b7ab8;border-radius:6px;overflow:hidden;background:#fff}
-.choice-segments button{border:0;border-left:1px solid #d8cff0;background:transparent;padding:6px 4px;font:inherit;font-size:11px;color:#3b3156;cursor:pointer}
-.choice-segments button:first-child{border-left:0}
-.choice-segments button[aria-pressed=true]{background:#6d28d9;color:#fff;font-weight:700}
+/* Choice box settings: one-line options, numbers only on request. */
 .choice-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .choice-list li{display:flex;gap:4px;align-items:center}
 .choice-list li.active input{border-color:#6d28d9;box-shadow:0 0 0 2px #ddd6fe}
@@ -2534,7 +2528,9 @@ small{font-size:12px;line-height:1.5}
 .bulk-choice-names input{flex:1;min-width:0;border:1px solid #8b7ab8;background:#fff;padding:6px;font:inherit;font-size:12px}
 .bulk-choice-names button{flex:none;white-space:nowrap}
 .choice-number{flex:none;width:20px;color:#5b21b6;font-weight:800;font-size:14px;text-align:center}
-.choice-hint{margin:0;color:#5d5375;font-size:10px;line-height:1.5}
+.mark-cell-editor>.choice-multiple{display:flex;gap:6px;align-items:center;color:#3b3156;font-size:12px;font-weight:700;cursor:pointer}
+.choice-multiple input{width:16px;height:16px;margin:0;accent-color:#6d28d9;cursor:pointer}
+.mark-cell-editor>.choice-empty{color:#3b3156;font-size:12px}
 .similar-offer{display:grid;gap:5px;border:1px solid #c4b5fd;background:#ede9fe;border-radius:6px;padding:7px;font-size:11px;color:#3b176b}
 .choice-suggest{display:flex;gap:4px}
 .choice-suggest input{flex:1;min-width:0;border:1px solid #c7bce5;background:#fff;padding:5px 6px;font:inherit;font-size:11px}
