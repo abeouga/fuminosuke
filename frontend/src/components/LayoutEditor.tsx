@@ -3766,7 +3766,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
         {showClassificationStep && <div className="role-palette" role="group" aria-label="区分">
           <span className="role-palette-caption" data-tip="枠を選んでいればその枠に適用、選んでいなければクリック・ドラッグで塗ります。Shift+ドラッグで四角く囲んで塗る、右クリックで枠の区分を拾う、Altで意味を付けた欄も上書き。">
             {mode !== "paint" && selectedCells.length > 0 ? `選択中の${selectedCells.length}枠に適用`
-              : mode === "paint" && paintRole ? `塗る：${PAINT_ROLE_LABEL[paintRole]}` : "区分を選んで塗る"}
+              : mode === "paint" && paintRole ? `塗る：${PAINT_ROLE_LABEL[paintRole]}` : "セルの種類を選択"}
           </span>
           {PAINT_ROLES.map(([role, label, tip]) => (
             <button type="button" key={role}
