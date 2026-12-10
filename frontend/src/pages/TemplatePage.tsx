@@ -47,9 +47,9 @@ import { ImageSpinner, Spinner } from "../components/Spinner";
 import { useSingleOpenMenu } from "../hooks/useSingleOpenMenu";
 
 const MODES = [
-  { id: "SINGLE_IMAGE_EXPERIMENTAL", number: "01", title: "記入済みの一枚から" },
-  { id: "REFERENCE_TEMPLATE", number: "02", title: "白紙帳票から" },
-  { id: "SPREADSHEET_TEMPLATE", number: "03", title: "元のExcelから" },
+  { id: "REFERENCE_TEMPLATE", number: "01", title: "白紙の書類から" },
+  { id: "SINGLE_IMAGE_EXPERIMENTAL", number: "02", title: "記入済みの書類から" },
+  { id: "SPREADSHEET_TEMPLATE", number: "03", title: "Excelから" },
   { id: "COPY", number: "04", title: "既存のテンプレートから" },
 ] as const;
 
