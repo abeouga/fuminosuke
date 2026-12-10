@@ -31,7 +31,7 @@
 .template-create-form .mode-card { min-width: 0; height: 100%; min-height: 146px; padding: 16px; border-width: 2px; }
 .template-create-form .mode-card.selected { padding: 16px; }
 .template-mode-heading { display: flex; align-items: center; gap: 8px; }
-.template-mode-heading > svg { flex-shrink: 0; width: 24px; height: 24px; color: var(--ui-primary); }
+.template-mode-heading > svg { flex-shrink: 0; width: 32px; height: 32px; color: var(--ui-primary); }
 .template-mode-heading strong { font-size: 18px; line-height: 1.5; }
 .template-mode-selected { width: 18px; margin-left: auto; flex-shrink: 0; color: var(--ui-primary); }
 .template-create-form .drop-zone { min-height: 130px; padding: 20px; }
