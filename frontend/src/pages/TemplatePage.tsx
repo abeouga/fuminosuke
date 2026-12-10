@@ -6,7 +6,8 @@ import { templateEditingStore, type LoadedManualView } from "../editing/workbenc
 import { reconcileOwnSave } from "../editing/reconcile";
 import { TemplateAnalysisStore } from "../editing/templateAnalysisStore";
 import { TemplateAnalysisStatus } from "../editing/TemplateAnalysisStatus";
-import { FiArrowLeft, FiArrowRight, FiCheck, FiCopy, FiFileText, FiImage, FiGrid, FiPrinter, FiRotateCcw, FiTrash2 } from "react-icons/fi";
+import { FiArrowLeft, FiArrowRight, FiCheck, FiPrinter, FiRotateCcw, FiTrash2 } from "react-icons/fi";
+import { TemplateModeIcon } from "../components/TemplateModeIcons";
 import { ApiError, api, createIdempotencyKey } from "../api";
 import { EditingControls } from "../editing/EditingControls";
 import type { LayoutAssistantSelection } from "../assistant/templateSelection";
@@ -437,7 +438,7 @@ export function TemplatePage({
               setFiles([]);
               if (item.id === "COPY" && copySource && !nameEditedRef.current) chooseCopySource(copySource.template);
             }}>
-              <span className="template-mode-heading">{item.id === "COPY" ? <FiCopy aria-hidden="true" /> : item.id === "SPREADSHEET_TEMPLATE" ? <FiGrid aria-hidden="true" /> : item.id === "REFERENCE_TEMPLATE" ? <FiFileText aria-hidden="true" /> : <FiImage aria-hidden="true" />}<strong>{item.title}</strong><span className="template-mode-selected">{mode === item.id && <FiCheck aria-label="選択中" />}</span></span><small>{item.count}</small>
+              <span className="template-mode-heading"><TemplateModeIcon mode={item.id} aria-hidden="true" /><strong>{item.title}</strong><span className="template-mode-selected">{mode === item.id && <FiCheck aria-label="選択中" />}</span></span><small>{item.count}</small>
             </button>
           ))}</div></fieldset>
           {mode === "COPY" ? <fieldset className="template-create-section"><legend><span className="template-section-number">2</span> もとにするテンプレートを選ぶ</legend>
