@@ -47,10 +47,10 @@ import { ImageSpinner, Spinner } from "../components/Spinner";
 import { useSingleOpenMenu } from "../hooks/useSingleOpenMenu";
 
 const MODES = [
-  { id: "SINGLE_IMAGE_EXPERIMENTAL", number: "01", title: "記入済みの一枚から", count: "記入済み・1枚" },
-  { id: "REFERENCE_TEMPLATE", number: "02", title: "白紙帳票から", count: "白紙・1枚" },
-  { id: "SPREADSHEET_TEMPLATE", number: "03", title: "元のExcelから", count: "XLSX・1ファイル" },
-  { id: "COPY", number: "04", title: "既存のテンプレートから", count: "既存・1件" },
+  { id: "SINGLE_IMAGE_EXPERIMENTAL", number: "01", title: "記入済みの一枚から" },
+  { id: "REFERENCE_TEMPLATE", number: "02", title: "白紙帳票から" },
+  { id: "SPREADSHEET_TEMPLATE", number: "03", title: "元のExcelから" },
+  { id: "COPY", number: "04", title: "既存のテンプレートから" },
 ] as const;
 
 const LAYOUT_WIZARD_STEPS: Array<{
@@ -438,7 +438,7 @@ export function TemplatePage({
               setFiles([]);
               if (item.id === "COPY" && copySource && !nameEditedRef.current) chooseCopySource(copySource.template);
             }}>
-              <span className="template-mode-heading"><TemplateModeIcon mode={item.id} aria-hidden="true" /><strong>{item.title}</strong><span className="template-mode-selected">{mode === item.id && <FiCheck aria-label="選択中" />}</span></span><small>{item.count}</small>
+              <span className="template-mode-heading"><TemplateModeIcon mode={item.id} aria-hidden="true" /><strong>{item.title}</strong></span>
             </button>
           ))}</div></fieldset>
           {mode === "COPY" ? <fieldset className="template-create-section"><legend><span className="template-section-number">2</span> もとにするテンプレートを選ぶ</legend>
@@ -532,7 +532,7 @@ export function TemplatePage({
             }
             catch (error) { setMessage(errorMessage(error, "開始できませんでした。")); }
             finally { creatingRef.current = false; setBusy(false); }
-          }}><FiArrowRight aria-hidden="true" />{mode === "COPY" ? (busy ? <><Spinner />複製中…</> : "複製して編集を開始") : busy ? <><Spinner />送信中…</> : submissionLocked ? "テンプレート準備を開始しました" : "テンプレート準備を開始"}</button>
+          }}><FiArrowRight aria-hidden="true" />{mode === "COPY" ? (busy ? <><Spinner />複製中…</> : "複製して編集を開始") : busy ? <><Spinner />送信中…</> : submissionLocked ? "テンプレートを作り始めました" : "テンプレートを作り始める"}</button>
           </div>
         </section>
         <JobProgress job={job} connectionLost={connectionLost} />
