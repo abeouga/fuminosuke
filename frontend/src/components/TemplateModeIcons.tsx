@@ -48,12 +48,13 @@ function XlsxFormIcon(props: IconProps) {
   </IconFrame>;
 }
 
-// 既存の紙：鏡のような反射の線と、右上のきらきらで、今あるテンプレートから作ることを見せる
+// 既存の紙：鏡のような反射の線と、右上のきらきらで、今あるテンプレートから作ることを見せる。
+// 横に並ぶ文字と高さがそろうように、紙はほかの印と同じく上下の真ん中（y = 12）に置き、きらきらは紙の右上の角に重ねる。
 function CopyTemplateIcon(props: IconProps) {
   return <IconFrame {...props}>
-    <rect x="3" y="4.5" width="13.5" height="17" rx="2" />
-    <path d="M7.5 8 13 13.5M11.5 7.5 13.5 9.5" strokeWidth={1.4} />
-    <path d="M19.6 0.8Q20.1 3.9 23.2 4.4Q20.1 4.9 19.6 8Q19.1 4.9 16 4.4Q19.1 3.9 19.6 0.8Z" fill="currentColor" strokeWidth={1} />
+    <rect x="3" y="3.5" width="13.5" height="17" rx="2" />
+    <path d="M7.5 7 13 12.5M11.5 6.5 13.5 8.5" strokeWidth={1.4} />
+    <path d="M19.6 0.4Q20.05 3.15 22.8 3.6Q20.05 4.05 19.6 6.8Q19.15 4.05 16.4 3.6Q19.15 3.15 19.6 0.4Z" fill="currentColor" strokeWidth={1} />
   </IconFrame>;
 }
 
