@@ -28,25 +28,23 @@
 .template-copy-card-name strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .template-copy-card-name svg { flex-shrink: 0; color: var(--ui-primary); }
 .template-copy-empty { margin: 0; font-size: 13px; color: var(--ui-text-secondary); }
-.template-create-form .mode-card { min-width: 0; height: 100%; padding: 16px; border-width: 2px; }
+.template-create-form .mode-card { min-width: 0; height: 100%; min-height: 146px; padding: 16px; border-width: 2px; }
 .template-create-form .mode-card.selected { padding: 16px; }
 .template-mode-heading { display: flex; align-items: center; gap: 8px; }
-.template-mode-heading > svg { flex-shrink: 0; width: 20px; height: 20px; color: var(--ui-primary); }
-.template-mode-heading strong { font-size: 14px; line-height: 1.5; }
+.template-mode-heading > svg { flex-shrink: 0; width: 24px; height: 24px; color: var(--ui-primary); }
+.template-mode-heading strong { font-size: 18px; line-height: 1.5; }
 .template-mode-selected { width: 18px; margin-left: auto; flex-shrink: 0; color: var(--ui-primary); }
-.template-create-form .mode-card p { min-height: 0; margin: 12px 0; font-size: 12px; }
 .template-create-form .drop-zone { min-height: 130px; padding: 20px; }
 .template-create-form .field-label input { width: 100%; min-width: 0; }
 .template-create-submit { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; border-top: 1px solid var(--ui-border); padding-top: 20px; }
 .template-create-submit p { margin: 0; font-size: 12px; color: var(--ui-text-secondary); }
-.ux-shell .template-create-submit .primary { width: auto; white-space: nowrap; }
+.ux-shell .template-create-submit .primary { width: auto; margin-left: auto; white-space: nowrap; }
 .template-setup-workspace .template-management-action button { white-space: nowrap; }
 .ux-shell .layout-properties .reading-method-buttons { grid-template-columns: 1fr; gap: 6px; }
 .ux-shell .reading-method-buttons button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 10px; text-align: left; line-height: 1.5; }
 .ux-shell .reading-method-buttons button[aria-pressed="true"] { border-color: var(--ui-primary); background: var(--ui-primary-soft); color: var(--ui-primary-dark); box-shadow: inset 3px 0 var(--ui-primary); font-weight: 700; }
 @media (max-width: 720px) {
   .template-create-form .mode-grid { grid-template-columns: 1fr; }
-  .template-create-form .mode-card p { margin: 8px 0; }
   .template-setup-workspace .page-header.split { flex-wrap: wrap; gap: 12px; }
   .ux-shell .template-create-submit .primary { width: 100%; }
 }
