@@ -46,10 +46,10 @@ import { ImageSpinner, Spinner } from "../components/Spinner";
 import { useSingleOpenMenu } from "../hooks/useSingleOpenMenu";
 
 const MODES = [
-  { id: "SINGLE_IMAGE_EXPERIMENTAL", number: "01", title: "記入済みの一枚から", copy: "記入済み帳票1枚を補正し、枠と読み取り欄を画面で設定します。", count: "記入済み・1枚" },
-  { id: "REFERENCE_TEMPLATE", number: "02", title: "白紙帳票から", copy: "記入前の白紙帳票を基準画像として使用します。", count: "白紙・1枚" },
-  { id: "SPREADSHEET_TEMPLATE", number: "03", title: "元のExcelから", copy: "XLSXのセル、罫線、結合から枠と区分の案を自動作成します。", count: "XLSX・1ファイル" },
-  { id: "COPY", number: "04", title: "既存のテンプレートから", copy: "使用中のテンプレートを複製し、そのまま編集します。", count: "既存・1件" },
+  { id: "SINGLE_IMAGE_EXPERIMENTAL", number: "01", title: "記入済みの一枚から", count: "記入済み・1枚" },
+  { id: "REFERENCE_TEMPLATE", number: "02", title: "白紙帳票から", count: "白紙・1枚" },
+  { id: "SPREADSHEET_TEMPLATE", number: "03", title: "元のExcelから", count: "XLSX・1ファイル" },
+  { id: "COPY", number: "04", title: "既存のテンプレートから", count: "既存・1件" },
 ] as const;
 
 const LAYOUT_WIZARD_STEPS: Array<{
@@ -429,19 +429,15 @@ export function TemplatePage({
         aria-labelledby="template-workspace-create-tab"
         hidden={selectedWorkspace !== "create"}
       >
-        <div className="template-panel-heading">
-          <div><h2>新しいテンプレートを作成</h2></div>
-          <p>原稿を選び、次の画面で読み取る欄を設定します。</p>
-        </div>
         <section className="form-card template-create-form">
-          <fieldset className="template-create-section"><legend><span className="template-section-number">1</span> 原稿の種類を選ぶ</legend><div className="mode-grid">{MODES.map((item) => (
+          <fieldset className="template-create-section"><legend><span className="template-section-number">1</span> 原本の種類を選ぶ</legend><div className="mode-grid">{MODES.map((item) => (
             <button type="button" key={item.id} className={`mode-card ${mode === item.id ? "selected" : ""}`} aria-pressed={mode === item.id} onClick={() => {
               idempotencyKeyRef.current = null;
               setMode(item.id);
               setFiles([]);
               if (item.id === "COPY" && copySource && !nameEditedRef.current) chooseCopySource(copySource.template);
             }}>
-              <span className="template-mode-heading">{item.id === "COPY" ? <FiCopy aria-hidden="true" /> : item.id === "SPREADSHEET_TEMPLATE" ? <FiGrid aria-hidden="true" /> : item.id === "REFERENCE_TEMPLATE" ? <FiFileText aria-hidden="true" /> : <FiImage aria-hidden="true" />}<strong>{item.title}</strong><span className="template-mode-selected">{mode === item.id && <FiCheck aria-label="選択中" />}</span></span><p>{item.copy}</p><small>{item.count}</small>
+              <span className="template-mode-heading">{item.id === "COPY" ? <FiCopy aria-hidden="true" /> : item.id === "SPREADSHEET_TEMPLATE" ? <FiGrid aria-hidden="true" /> : item.id === "REFERENCE_TEMPLATE" ? <FiFileText aria-hidden="true" /> : <FiImage aria-hidden="true" />}<strong>{item.title}</strong><span className="template-mode-selected">{mode === item.id && <FiCheck aria-label="選択中" />}</span></span><small>{item.count}</small>
             </button>
           ))}</div></fieldset>
           {mode === "COPY" ? <fieldset className="template-create-section"><legend><span className="template-section-number">2</span> もとにするテンプレートを選ぶ</legend>
@@ -471,7 +467,7 @@ export function TemplatePage({
                 );
               })}</div>
             )}
-          </fieldset> : <fieldset className="template-create-section"><legend><span className="template-section-number">2</span> {mode === "SPREADSHEET_TEMPLATE" ? "Excelファイルを選ぶ" : "帳票画像を選ぶ"}</legend>
+          </fieldset> : <fieldset className="template-create-section"><legend><span className="template-section-number">2</span> {mode === "SPREADSHEET_TEMPLATE" ? "Excelファイルを選ぶ" : "原本の画像を選ぶ"}</legend>
           <FilePicker
             key={mode}
             multiple={false}
@@ -491,8 +487,8 @@ export function TemplatePage({
               setFiles(nextFiles);
             }} />
           </fieldset>}
-          <fieldset className="template-create-section"><legend><span className="template-section-number">3</span> 名前を付ける</legend>
-          <label className="field-label">テンプレート名<input value={name} required maxLength={200} placeholder="テンプレート名を入力してください" onChange={(event) => {
+          <fieldset className="template-create-section"><legend><span className="template-section-number">3</span> テンプレートの名前</legend>
+          <label className="field-label"><input aria-label="テンプレートの名前" value={name} required maxLength={200} placeholder="テンプレート名を入力してください" onChange={(event) => {
             idempotencyKeyRef.current = null;
             nameEditedRef.current = true;
             setName(event.target.value);
@@ -507,7 +503,7 @@ export function TemplatePage({
             </div>
           )}
           </fieldset>
-          <div className="template-create-submit"><p>{mode === "COPY" ? "複製したテンプレートの編集画面が開きます。元のテンプレートは変わりません。" : "準備後に、読み取る欄と内容を確認できます。"}</p>
+          <div className="template-create-submit">{mode === "COPY" && <p>複製したテンプレートの編集画面が開きます。元のテンプレートは変わりません。</p>}
           <button className="primary full" disabled={busy || submissionLocked || !templateName || !requiredCountValid || Boolean(duplicateTemplate)} onClick={async () => {
             if (creatingRef.current || submissionLocked) return;
             if (mode === "COPY") {
