@@ -2500,9 +2500,16 @@ small{font-size:12px;line-height:1.5}
 /* The template list's box does not cut off a card's 「編集」 menu (bottom-row cards open it past the box). */
 .ocr-step-card.ocr-template-select-card{overflow:visible}
 
-/* A chosen file replaces the picking area (template creation); 「別のファイルを選ぶ」 sits under the preview. */
+/* A chosen file replaces the picking area (template creation); removing it brings the area back. */
 .drop-zone[hidden]{display:none}
-.file-picker-again{margin-top:10px}
+/* The × on a chosen file: in the middle of the thumbnail, or at the end of the file name. */
+.thumb-image{position:relative}.thumb-image img{display:block}
+.thumb-image .file-picker-remove{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%;background:rgb(23 36 49 / 72%);color:#fff;box-shadow:0 1px 4px rgb(0 0 0 / 25%);cursor:pointer}
+.thumb-image .file-picker-remove:hover{background:rgb(23 36 49 / 88%)}
+.thumb-image .file-picker-remove svg{width:20px;height:20px}
+.selected-file-list span{display:inline-flex;align-items:center;gap:6px}
+.selected-file-list .file-picker-remove{display:grid;place-items:center;width:20px;height:20px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+.selected-file-list .file-picker-remove:hover{background:#e4e8ec}
 
 /* Choice box settings: one-line options, numbers only on request. */
 .choice-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
