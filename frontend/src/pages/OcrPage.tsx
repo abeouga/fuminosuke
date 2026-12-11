@@ -1,7 +1,7 @@
 import { OcrTemplateSelector, type ReadingTemplateCard } from "../components/OcrTemplateSelector";
 import { OcrJobProgressPanel } from "../components/OcrJobProgressPanel";
 import { useOcrMappingPreview } from "../hooks/useOcrMappingPreview";
-import { lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   FiArrowLeft,
   FiArrowRight,
@@ -300,6 +300,14 @@ export function OcrPage({
     idempotencyKeyRef.current = null;
     setStep(1);
   }, [readingRootRequestId]);
+  // Opening or closing template creation replaces the whole page, so show the new page from its top.
+  const shownTemplateWorkspaceIdRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const shownId = templateWorkspace?.id ?? null;
+    if (shownId === shownTemplateWorkspaceIdRef.current) return;
+    shownTemplateWorkspaceIdRef.current = shownId;
+    window.scrollTo(0, 0);
+  }, [templateWorkspace]);
   useEffect(() => {
     onTemplateWorkspaceVisibilityChange?.(templateWorkspace !== null);
     return () => onTemplateWorkspaceVisibilityChange?.(false);

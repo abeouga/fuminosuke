@@ -553,3 +553,24 @@ td.ocr-cell-painted.ocr-cell-warning { box-shadow: inset 4px 0 0 #e0b52c; }
 /* テンプレート設定の画面名（テンプレート設定・読み取る欄を設定）は右端へ。操作はその左 */
 .template-authoring-workspace .page-header.split.has-back.authoring-header>.authoring-title{order:3;flex:none;margin-left:12px}
 .template-authoring-workspace .page-header.split.has-back.authoring-header>.authoring-header-actions{order:2;margin-left:auto}
+
+/* Opening template creation from the template choice of reading swaps the page in place.
+   Give the header row, the step bar / workspace tabs and the main card the same heights on both pages,
+   so nothing moves when the page changes. The cards reach the bottom of the window. */
+@media (min-width: 761px) {
+  .ux-shell {
+    --template-flow-header-height: 46px;
+    --template-flow-steps-height: 59px;
+    /* Window height minus the top bar (64px), the page's top padding (20px), the header row, the step bar and the two 16px gaps. */
+    --template-flow-card-min-height: calc(100dvh - 64px - 20px - var(--template-flow-header-height) - var(--template-flow-steps-height) - 32px);
+  }
+  .ux-shell .ocr-page-header,
+  .ux-shell .template-setup-workspace > .page-header { box-sizing: border-box; height: var(--template-flow-header-height); }
+  .ux-shell .template-setup-workspace > .page-header { align-items: center; padding: 0; }
+  .ux-shell .ocr-step-progress,
+  .ux-shell .template-workspace-tabs { box-sizing: border-box; height: var(--template-flow-steps-height); }
+  .ux-shell .template-workspace-tabs button { min-height: 0; }
+  /* Only the frame grows: the contents stay packed at the top of the card. */
+  .ux-shell .form-card.ocr-template-select-card,
+  .ux-shell .template-create-form { min-height: var(--template-flow-card-min-height); align-content: start; }
+}
