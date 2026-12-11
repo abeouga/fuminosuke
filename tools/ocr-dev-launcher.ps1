@@ -21,7 +21,7 @@ if (-not (Test-Path -LiteralPath $localConfigPath -PathType Leaf)) {
 $localConfig = Get-Content -LiteralPath $localConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
 
 $projectRoot = if ($localConfig.ProjectRoot) { [string]$localConfig.ProjectRoot } else { Split-Path -Parent $PSScriptRoot }
-$startBat = Join-Path $projectRoot 'start.bat'
+$startBat = Join-Path $projectRoot 'scripts\start.bat'
 $scanFolder = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'LLM-OCR Scans'
 $epsonScan = [string]$localConfig.ScannerAppPath
 $printerName = [string]$localConfig.PrinterName
