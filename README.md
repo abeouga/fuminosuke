@@ -9,6 +9,14 @@
 
 </div>
 
+<div align="center">
+  
+<h2>開発経緯</h2>
+お時間がよろしければ、<ins>文之助</ins>の開発経緯や学びをまとめた zennもご覧ください<br>
+https://t.co/dPBAgGaqr6
+
+</div>
+
 ## アプリプレビュー
 #### トップページ
 <img width="1919" height="1079" alt="image" src="https://github.com/user-attachments/assets/225f43b5-0d0b-4517-9a5f-d3535a1fd38b" />
@@ -30,5 +38,4 @@
 7. **MCP で他の AI に渡す**<br>読み取り結果を AIが利用できる形で保存して取り出せるようにしているので、<br>Agorack（自作のAIチャットシステム）からも 文之助内のデータを利用できます。<br>
   >Agorackは文之助やドライブロガーが所有するデータや機能を MCP経由で利用することができる RAG型AIチャットです。<br>テンプレート作成やOCR結果の修正は文之助側で行い、OCRシステムの利用やデータの取り出しは Agorack側で行うことを想定しています。
 
-3. **開発経緯**
-4. https://t.co/dPBAgGaqr6
+
