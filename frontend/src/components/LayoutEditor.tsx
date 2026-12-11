@@ -82,7 +82,11 @@ import {
   eraseMeaningParentLinksAlongSegment,
   createAutoLabelPoolEntry,
   findLabelPoolMatch,
+  isPrintedNumberCell,
+  MEANING_LINK_ROLES,
+  meaningLinkRole,
   meaningLinkLaneCells,
+  readPrintedNumbers,
   targetPathsForInputs,
   inferTargetPath,
   createAutoRepeatedLabelPoolEntries,
@@ -319,7 +323,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     parents: Map<string, string | null | undefined>;
     recordStructureVerified: LayoutDefinition["recordStructureVerified"];
     allowCrossAxisLabels: LayoutDefinition["allowCrossAxisLabels"];
-    sectionParents: Map<string, string | null | undefined> }>>([]);
+    sectionParents: Map<string, string | null | undefined>;
+    printedNumberRoles: Map<string, LayoutCell["role"]> }>>([]);
   const copiedCellMergeRef = useRef<LayoutCellMerge | null>(null);
   // Choices (names and positions) of one selection box, pasted onto other selection boxes.
   const copiedMarkRef = useRef<{ cell: LayoutCell; sets: LayoutMarkSet[] } | null>(null);
@@ -636,7 +641,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     })), parents: new Map(layout.cells.map(cell => [cell.id, cell.parentLabelCellId])),
       recordStructureVerified: layout.recordStructureVerified,
       allowCrossAxisLabels: layout.allowCrossAxisLabels,
-      sectionParents: new Map((layout.recordSections ?? []).map(section => [section.id, section.parentLabelCellId])) });
+      sectionParents: new Map((layout.recordSections ?? []).map(section => [section.id, section.parentLabelCellId])),
+      printedNumberRoles: new Map(layout.cells.filter(isPrintedNumberCell).map(cell => [cell.id, cell.role])) });
     if (relationHistory.current.length > 50) relationHistory.current.shift();
     setHistoryDepth(relationHistory.current.length);
   };
@@ -668,8 +674,13 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       const recordSections = current.recordSections?.map(section => previous.sectionParents.has(section.id)
         ? { ...section, parentLabelCellId: previous.sectionParents.get(section.id) ?? null } : section);
       return { ...current, relations: previous.relations,
-      cells: current.cells.map(cell => previous.parents.has(cell.id)
-        ? { ...cell, parentLabelCellId: previous.parents.get(cell.id) } : cell),
+      cells: current.cells.map(cell => {
+        const restored = previous.parents.has(cell.id)
+          ? { ...cell, parentLabelCellId: previous.parents.get(cell.id) } : cell;
+        // A printed number that a link turned into a write-in box goes back to being a number.
+        const printedRole = previous.printedNumberRoles.get(cell.id);
+        return printedRole && restored.role === "input" ? { ...restored, role: printedRole } : restored;
+      }),
       recordSections, recordStructureVerified: previous.recordStructureVerified,
       allowCrossAxisLabels: previous.allowCrossAxisLabels,
     }; });
@@ -2054,9 +2065,9 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     const exactEnd = cellAt(end);
     const scale = Math.max(0.1, (canvasRef.current?.getBoundingClientRect().width ?? displayWidth) / displayWidth);
     const nearby = exactEnd ? { cell: undefined, ambiguous: false }
-      : nearbyWireCell(end, displayCells, ["input", "mark"], scale);
+      : nearbyWireCell(end, displayCells, MEANING_LINK_ROLES, scale);
     const endCell = exactEnd ?? nearby.cell;
-    const resolvedEnd = endCell?.role === "input" || endCell?.role === "mark"
+    const resolvedEnd = endCell && meaningLinkRole(endCell)
       ? {
         x: endCell.x + endCell.width / 2,
         y: endCell.y + endCell.height / 2,
@@ -2068,7 +2079,7 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     const visibleInputs = meaningLinkLaneCells(
       start,
       resolvedEnd,
-      displayCells.filter((cell) => cell.role === "input" || cell.role === "mark"),
+      displayCells.filter((cell) => meaningLinkRole(cell) !== null),
       endCell,
     );
     return { start, resolvedEnd, axis, visibleInputs: nearby.ambiguous ? [] : visibleInputs,
@@ -3144,7 +3155,10 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
     if (!label) return;
     const { axis, visibleInputs, ambiguous } = meaningDragSelection(label, end);
     if (ambiguous) return;
-    const inputs = visibleInputs.map(cell => cellById.get(cell.id)!);
+    const linkTargets = visibleInputs.map(cell => cellById.get(cell.id)!);
+    // A printed row or column number linked from a heading is read as a write-in box from now on.
+    const printedNumberIds = new Set(linkTargets.filter(isPrintedNumberCell).map(cell => cell.id));
+    const inputs = linkTargets.map(cell => printedNumberIds.has(cell.id) ? { ...cell, role: "input" as const } : cell);
     if (inputs.length === 0) {
       return;
     }
@@ -3221,7 +3235,8 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
       return;
     }
     rememberRelations(layout.relations);
-    setLayout((current) => {
+    setLayout((stored) => {
+      const current = readPrintedNumbers(stored, printedNumberIds);
       let relations = mergeLabelRelations(
         current.relations,
         inputs,
@@ -4486,9 +4501,11 @@ export const LayoutEditor = forwardRef<LayoutEditorHandle, LayoutEditorProps>(fu
                       ? "項目名"
                       : cell.role === "parent_label"
                         ? "見出し"
+                      : cell.role === "record_key_cell"
+                        ? "行の番号"
+                      : cell.role === "column_key_cell"
+                        ? "列の番号"
                       : cell.role === "input"
-                        || cell.role === "record_key_cell"
-                        || cell.role === "column_key_cell"
                         ? "記入欄"
                           : cell.role === "mark"
                             ? "選択欄"

@@ -441,14 +441,46 @@ function normalizeLayoutCell(cell: LayoutCell): LayoutCell {
     };
 }
 export function normalizeLayout(layout: LayoutDefinition): LayoutDefinition { return { ...layout, cells: layout.cells.map(normalizeLayoutCell), recordSections: layout.recordSections ?? [], recordGroups: layout.recordGroups ?? [], cellMerges: layout.cellMerges ?? [], labelPool: layout.labelPool ?? [] }; }
+/** A printed row or column number. AI drafts leave it unread, but a heading may still be linked to it. */
+export function isPrintedNumberCell(cell: LayoutCell): boolean {
+    return cell.role === "record_key_cell" || cell.role === "column_key_cell";
+}
+/** Roles a heading line can end on. */
+export const MEANING_LINK_ROLES: LayoutCell["role"][] = ["input", "mark", "record_key_cell", "column_key_cell"];
+/** The kind of box a heading line links to: a printed number is linked as a write-in box. */
+export function meaningLinkRole(cell: LayoutCell | undefined): "input" | "mark" | null {
+    if (cell?.role === "input" || cell?.role === "mark")
+        return cell.role;
+    return cell && isPrintedNumberCell(cell) ? "input" : null;
+}
+/** Printed numbers linked from a heading are read as write-in boxes and no longer key their rows. */
+export function readPrintedNumbers(layout: LayoutDefinition, ids: ReadonlySet<string>): LayoutDefinition {
+    const numberIds = new Set(layout.cells.filter((cell) => ids.has(cell.id) && isPrintedNumberCell(cell)).map((cell) => cell.id));
+    if (numberIds.size === 0)
+        return layout;
+    return {
+        ...layout,
+        cells: layout.cells.map((cell) => numberIds.has(cell.id) ? { ...cell, role: "input" } : cell),
+        recordSections: layout.recordSections?.map((section) => {
+            const keys = section.rowKeyCellIds ?? [];
+            const rowKeyCellIds = keys.filter((id) => !numberIds.has(id));
+            return rowKeyCellIds.length === keys.length ? section : {
+                ...section,
+                rowKeyCellIds,
+                rowKeyStrategy: rowKeyCellIds.length > 0 ? section.rowKeyStrategy : "position",
+            };
+        }),
+        recordGroups: layout.recordGroups?.map((group) => (group.recordKeyCellId && numberIds.has(group.recordKeyCellId)
+            ? { ...group, recordKeyCellId: null }
+            : group)),
+    };
+}
 export function meaningLinkLaneCells(start: Point, end: Point, cells: LayoutCell[], endCell: LayoutCell | undefined): LayoutCell[] {
-    const endRole = endCell?.role === "input" || endCell?.role === "mark"
-        ? endCell.role
-        : null;
+    const endRole = meaningLinkRole(endCell);
     // The release target expresses the kind of field the user intends to link.
     // Rectangles of another kind may overlap or sit across the drag lane, but
     // they must not become assignment targets or block the intended endpoint.
-    return linkLaneCells(start, end, endRole ? cells.filter((cell) => cell.role === endRole) : cells);
+    return linkLaneCells(start, end, endRole ? cells.filter((cell) => meaningLinkRole(cell) === endRole) : cells);
 }
 export function targetPathsForInputs(inputs: LayoutCell[], relations: LayoutRelation[]): string[] | null {
     const paths = inputs.map((input) => relations.find((relation) => relation.inputCellId === input.id)?.targetPath);

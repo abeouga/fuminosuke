@@ -82,15 +82,15 @@ export const LAYOUT_ROLE_STYLE = {
   parent_label: { stroke: "#16805d", fill: "#16805d", dash: [12, 5] },
   input: { stroke: "#0067c0", fill: "#0067c0", dash: [] },
   mark: { stroke: "#6d28d9", fill: "#6d28d9", dash: [7, 4] },
-  // Legacy layouts are normalized to input before display. Keep defensive
-  // styles so an old browser draft never fails while it is being migrated.
-  record_key_cell: { stroke: "#0067c0", fill: "#0067c0", dash: [] },
-  column_key_cell: { stroke: "#0067c0", fill: "#0067c0", dash: [] },
+  // Printed row and column numbers are not read until a heading is linked to
+  // them, so they are dotted in grey instead of looking like write-in boxes.
+  record_key_cell: { stroke: "#59636e", fill: "#59636e", dash: [3, 4] },
+  column_key_cell: { stroke: "#59636e", fill: "#59636e", dash: [3, 4] },
   ignored: { stroke: "#59636e", fill: "#59636e", dash: [12, 8] },
 } as const;
 export const LAYOUT_ROLE_LABEL: Record<LayoutCell["role"], string> = {
   label: "項目名", parent_label: "見出し", input: "記入欄", mark: "記入欄（選択・記号）",
-  record_key_cell: "記入欄", column_key_cell: "記入欄", ignored: "読み取らない",
+  record_key_cell: "行の番号", column_key_cell: "列の番号", ignored: "読み取らない",
 };
 const OCR_LABEL_BADGE_STYLE = {
   // Text badges use the same color family as the frame of their role.
