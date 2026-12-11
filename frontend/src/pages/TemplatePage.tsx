@@ -88,7 +88,8 @@ export function TemplatePage({
   onClose?: () => void;
   onTemplateActivated?: (versionId: string) => void;
 }) {
-  const [mode, setMode] = useState<(typeof MODES)[number]["id"]>("SINGLE_IMAGE_EXPERIMENTAL");
+  // The leftmost card is chosen when the screen opens, so the order of MODES decides the default.
+  const [mode, setMode] = useState<(typeof MODES)[number]["id"]>(MODES[0].id);
   const [name, setName] = useState("");
   const nameEditedRef = useRef(false);
   const [fieldNames, setFieldNames] = useState<string[]>([]);
