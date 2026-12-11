@@ -1471,21 +1471,16 @@ function TemplateReview({
                 documentNameFromResponse(saved.mapping), ownSubstitutionsRef.current)
                 : documentNameSignature(current) === documentNameSignature(documentNameRule)
                 ? documentNameFromResponse(saved.mapping) : current);
-              let printDisplayPending = false;
               if (printSaved) {
                 try { setPrintState(await api.printLayout(version.id)); reportError("print-display", null); }
                 catch (error) {
                   reportError("print-display", `設定は保存済みですが、印刷表示の更新に失敗しました。${errorMessage(error, "")}`);
                   if (!manualSaved) throw error;
-                  printDisplayPending = true;
                 }
               }
               setMappingFresh(true);
-              // Each autosave replaces the previous small note; what is still missing is in the 確認事項 menu.
-              if (!printDisplayPending) showToast(saved.mapping.fieldErrors?.length
-                ? { tone: "info", quiet: true, title: "途中まで保存しました", message: "足りない設定は確認事項で確認できます。" }
-                : { tone: "success", quiet: true, title: manualSaved ? manualSaved.result.notification
-                  : `レイアウト${saved.layout.cells.length}セル、意味づけ${saved.layout.relations.length}件と確認する欄・ファイル名を保存しました。` });
+              // Saving after each edit shows no note: what is still missing is in the 確認事項 menu,
+              // and a failed save reports its own error.
               return saved.layout;
             }}
           />
