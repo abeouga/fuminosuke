@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { FiX } from "react-icons/fi";
 
 export function FilePicker({
   multiple,
@@ -15,7 +16,7 @@ export function FilePicker({
   accept?: string;
   help?: string;
   enableDrop?: boolean;
-  /** Once a file is chosen the picking area goes away; 「選び直す」 opens the file dialog again. */
+  /** Once a file is chosen the picking area goes away; the × on the chosen file removes it and brings the area back. */
   hideWhenChosen?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -27,6 +28,11 @@ export function FilePicker({
     setFiles(selected);
     setDropError("");
     onChange(selected);
+  };
+  const clearFiles = () => {
+    // Reset the input too, so choosing the same file again still counts as a change.
+    if (input.current) input.current.value = "";
+    selectFiles([]);
   };
   const acceptsFile = (file: File) => {
     const rules = accept.split(",").map((rule) => rule.trim().toLowerCase()).filter(Boolean);
@@ -103,23 +109,30 @@ export function FilePicker({
       {dropError && <p className="file-picker-error" role="alert">{dropError}</p>}
       {files.length > 0 && previews.length === 0 && (
         <div className="selected-file-list" aria-label="選択したファイル">
-          {files.map((file) => <span key={`${file.name}:${file.size}`}>{file.name}</span>)}
+          {files.map((file) => (
+            <span key={`${file.name}:${file.size}`}>
+              {file.name}
+              {hideWhenChosen && (
+                <button type="button" className="file-picker-remove" aria-label={`${file.name}を外す`} onClick={clearFiles}><FiX aria-hidden="true" /></button>
+              )}
+            </span>
+          ))}
         </div>
       )}
       {previews.length > 0 && (
         <div className="thumb-grid">
           {previews.map((preview) => (
             <figure key={preview.url}>
-              <img src={preview.url} alt={`選択画像 ${preview.index + 1}`} />
+              <div className="thumb-image">
+                <img src={preview.url} alt={`選択画像 ${preview.index + 1}`} />
+                {hideWhenChosen && (
+                  <button type="button" className="file-picker-remove" aria-label={`${files[preview.index]?.name ?? "選択した画像"}を外す`} onClick={clearFiles}><FiX aria-hidden="true" /></button>
+                )}
+              </div>
               <figcaption>{files[preview.index]?.name}</figcaption>
             </figure>
           ))}
         </div>
-      )}
-      {hideWhenChosen && files.length > 0 && (
-        <button type="button" className="secondary compact file-picker-again" onClick={() => input.current?.click()}>
-          {multiple ? "選び直す" : "別のファイルを選ぶ"}
-        </button>
       )}
     </div>
   );
